@@ -11,11 +11,30 @@ from pathlib import Path
 import pspport as port_tools
 
 
+def parallel_args(jobs):
+    """The jobs option of a build command.
+
+    Under the launcher's worker monitor (PORT_WORKERS_AUTO=1 and a jobserver in MAKEFLAGS; port-installer's
+    setup/port_workers.py) there is none: Ninja takes its jobs from the jobserver, which the monitor moves with the
+    free RAM and the CPU. Otherwise it is the number given."""
+    if os.environ.get('PORT_WORKERS_AUTO') == '1' and 'jobserver-auth' in os.environ.get('MAKEFLAGS', ''):
+        return []
+    return ['--parallel', str(jobs)]
+
+
+def env_jobs():
+    """PORT_JOBS: the number of jobs the launcher's setup chose (0 when it is not set)."""
+    try:
+        return max(0, int(os.environ.get('PORT_JOBS', '0')))
+    except ValueError:
+        return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('step', choices=('prepare', 'compile', 'all', 'play'))
     parser.add_argument('--port', required=True)
-    parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--jobs', type=int, default=env_jobs() or 2)
     parser.add_argument('--force', action='store_true')
     args = parser.parse_args()
     if os.name == 'nt':
@@ -65,7 +84,7 @@ def main():
                         '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
                         f'-DPSPRECOMP_PROFILE={port.dir.name}', '-DPSPRECOMP_BUILD_TESTS=OFF',
                         '-DPSPRECOMP_BUILD_PROFILE_TESTS=OFF', *flags])
-        port_tools.run(['cmake', '--build', port.native, '--target', target, '--parallel', str(args.jobs)])
+        port_tools.run(['cmake', '--build', port.native, '--target', target, *parallel_args(args.jobs)])
     if args.step == 'play':
         if not port.exe.is_file() or not port.eboot.is_file() or not port.files.is_dir():
             raise SystemExit('Build the profile and provide build/EBOOT.dec and game_files first.')

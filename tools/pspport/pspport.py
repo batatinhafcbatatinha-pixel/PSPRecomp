@@ -73,6 +73,25 @@ class Port:
         self.exe = self.native / 'bin' / ('PSPNative.exe' if os.name == 'nt' else 'PSPNative')
 
 
+def parallel_args(jobs):
+    """The jobs option of a build command.
+
+    Under the launcher's worker monitor (PORT_WORKERS_AUTO=1 and a jobserver in MAKEFLAGS; port-installer's
+    setup/port_workers.py) there is none: Ninja takes its jobs from the jobserver, which the monitor moves with the
+    free RAM and the CPU. Otherwise it is the number given."""
+    if os.environ.get('PORT_WORKERS_AUTO') == '1' and 'jobserver-auth' in os.environ.get('MAKEFLAGS', ''):
+        return []
+    return ['--parallel', str(jobs)]
+
+
+def env_jobs():
+    """PORT_JOBS: the number of jobs the launcher's setup chose (0 when it is not set)."""
+    try:
+        return max(0, int(os.environ.get('PORT_JOBS', '0')))
+    except ValueError:
+        return 0
+
+
 def log(msg):
     print(msg, flush=True)
 
@@ -231,7 +250,7 @@ def step_compile(port, args):
     gen = str(port.gen).replace('\\', '/')
     run(['cmake', '-S', REPO, '-B', port.native, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DPSPRECOMP_PROFILE=generic',
          f'-DGENERIC_GENERATED_DIR={gen}', f'-DGENERIC_TITLE={title}', '-DPSPRECOMP_BUILD_TESTS=OFF'])
-    run(['cmake', '--build', port.native, '--target', 'PSPNative', '--parallel', str(args.jobs)])
+    run(['cmake', '--build', port.native, '--target', 'PSPNative', *parallel_args(args.jobs)])
 
 
 def step_play(port, args):
@@ -271,7 +290,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('step', choices=STEPS)
     ap.add_argument('--port', default='.')
-    ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument('--jobs', type=int, default=env_jobs() or max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument('--force', action='store_true')
     args = ap.parse_args()
     STEPS[args.step](Port(args.port), args)

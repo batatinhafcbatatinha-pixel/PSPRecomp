@@ -20,5 +20,9 @@ if [ ! -f "$build/build.ninja" ]; then
   command -v ccache >/dev/null && launcher=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache) || true
   cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DPSPRECOMP_PROFILE=vcs     -DPSPRECOMP_BUILD_TESTS=OFF -DPSPRECOMP_BUILD_PROFILE_TESTS=OFF "${launcher[@]}" "$@"
 fi
-cmake --build "$build" --target VCSNative --parallel "${JOBS:-2}"
+# JOBS, else PORT_JOBS (the launcher's setup). Under its worker monitor (PORT_WORKERS_AUTO=1 and a jobserver in
+# MAKEFLAGS) no jobs option is given: Ninja takes its jobs from the jobserver. See docs/BUILD-WORKERS.md.
+parallel="--parallel ${JOBS:-${PORT_JOBS:-2}}"
+if [ "${PORT_WORKERS_AUTO:-}" = 1 ] && [ -n "${MAKEFLAGS:-}" ]; then parallel=""; fi
+cmake --build "$build" --target VCSNative $parallel
 echo "Built: $build/bin/Release/VCSNative"
