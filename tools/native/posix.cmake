@@ -68,6 +68,12 @@ function(psprecomp_posix_host target host_dir)
     target_sources(${target} PRIVATE
         "${PROJECT_SOURCE_DIR}/tools/native/display.cpp"
         "${PROJECT_SOURCE_DIR}/tools/native/audio.cpp")
+    # port_input (third_party/port_input) for the sound output the player chose in the launcher (audio.cpp).
+    # The project has no C compiler enabled: port_input.c is also valid C++.
+    set(port_input_dir "${PROJECT_SOURCE_DIR}/third_party/port_input")
+    target_sources(${target} PRIVATE "${port_input_dir}/port_input.c")
+    set_property(SOURCE "${port_input_dir}/port_input.c" TARGET_DIRECTORY ${target} PROPERTY LANGUAGE CXX)
+    target_include_directories(${target} PRIVATE "${port_input_dir}")
     target_include_directories(${target} PRIVATE "${host_dir}")
     target_link_libraries(${target} PRIVATE ${PSPRECOMP_HOST_SDL_TARGET} Threads::Threads)
     foreach(source IN LISTS host_sources)

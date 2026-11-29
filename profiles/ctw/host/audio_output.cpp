@@ -25,6 +25,9 @@
 #endif
 #include <windows.h>
 #include <mmsystem.h>
+#if defined(PSP_PORT_AUDIO)
+#include "port_input.h"
+#endif
 
 #include <mutex>
 
@@ -210,8 +213,24 @@ bool ensure_device(AudioState &state) {
     format.nBlockAlign = static_cast<WORD>(kOutputChannels * sizeof(std::int16_t));
     format.nAvgBytesPerSec = kSampleRate * format.nBlockAlign;
 
-    const MMRESULT open_result =
-        waveOutOpen(&state.device, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL);
+    // The sound output the player chose in the launcher (port_input), else the system default; the default
+    // also when the chosen one will not open.
+    UINT device_id = WAVE_MAPPER;
+#if defined(PSP_PORT_AUDIO)
+    device_id = static_cast<UINT>(port_input_waveout_device(nullptr));
+#endif
+    MMRESULT open_result = waveOutOpen(&state.device, device_id, &format, 0, 0, CALLBACK_NULL);
+    if (open_result != MMSYSERR_NOERROR && device_id != WAVE_MAPPER) {
+        device_id = WAVE_MAPPER;
+        open_result = waveOutOpen(&state.device, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL);
+    }
+    if (open_result == MMSYSERR_NOERROR) {
+        WAVEOUTCAPSA caps{};
+        const bool named = waveOutGetDevCapsA(reinterpret_cast<UINT_PTR>(state.device), &caps, sizeof caps) ==
+                           MMSYSERR_NOERROR;
+        std::cerr << "[audio-host] output: " << (named ? caps.szPname : "?")
+                  << (device_id == WAVE_MAPPER ? " (system default)" : "") << "\n";
+    }
     if (open_result != MMSYSERR_NOERROR) {
         if (diagnostics_enabled())
             std::cerr << "[audio-host] waveOutOpen failed code=" << open_result << "\n";

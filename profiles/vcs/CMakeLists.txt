@@ -156,6 +156,13 @@ function(vcs_target_common target)
                 "${VCS_PROFILE_DIR}/third_party/ffmpeg/lib/${VCS_FFMPEG_LIB}.lib")
         endforeach()
         target_link_libraries(${target} PRIVATE winmm d3d12 dxgi d3dcompiler dxguid)
+        # port_input (third_party/port_input) only for the sound output the player chose in the launcher
+        # (audio_output.cpp); its audio part needs no SDL3.dll. C, built as C++.
+        set(port_input_dir "${PROJECT_SOURCE_DIR}/third_party/port_input")
+        target_sources(${target} PRIVATE "${port_input_dir}/port_input.c")
+        set_property(SOURCE "${port_input_dir}/port_input.c" TARGET_DIRECTORY ${target} PROPERTY LANGUAGE CXX)
+        target_include_directories(${target} PRIVATE "${port_input_dir}")
+        target_compile_definitions(${target} PRIVATE PSP_PORT_AUDIO=1)
     else()
         include("${PROJECT_SOURCE_DIR}/tools/native/posix.cmake")
         psprecomp_posix_host(${target} "${CMAKE_CURRENT_SOURCE_DIR}/host")

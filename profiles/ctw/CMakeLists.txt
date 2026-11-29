@@ -93,6 +93,13 @@ if(WIN32)
             "${CTW_PROFILE_DIR}/third_party/ffmpeg/lib/${CTW_FFMPEG_LIB}.lib")
     endforeach()
     target_link_libraries(CTWNative PRIVATE winmm d3d12 dxgi d3dcompiler dxguid)
+    # port_input (third_party/port_input) only for the sound output the player chose in the launcher
+    # (audio_output.cpp); controllers stay on XInput here. Its audio part needs no SDL3.dll. C, built as C++.
+    set(CTW_PORT_INPUT "${CMAKE_CURRENT_LIST_DIR}/../../third_party/port_input")
+    target_sources(CTWNative PRIVATE "${CTW_PORT_INPUT}/port_input.c")
+    set_source_files_properties("${CTW_PORT_INPUT}/port_input.c" PROPERTIES LANGUAGE CXX)
+    target_include_directories(CTWNative PRIVATE "${CTW_PORT_INPUT}")
+    target_compile_definitions(CTWNative PRIVATE PSP_PORT_AUDIO=1)
     add_custom_command(TARGET CTWNative POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CTW_PROFILE_DIR}/third_party/ffmpeg/bin" "$<TARGET_FILE_DIR:CTWNative>"

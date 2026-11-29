@@ -67,7 +67,8 @@ if(WIN32)
     # The project has no C compiler enabled: port_input.c is also valid C++.
     set_source_files_properties("${GENERIC_PORT_INPUT}/port_input.c" PROPERTIES LANGUAGE CXX)
     target_include_directories(PSPNative PRIVATE "${GENERIC_PORT_INPUT}")
-    target_compile_definitions(PSPNative PRIVATE PSP_PORT_INPUT=1)
+    # PSP_PORT_AUDIO: also the sound output the player chose in the launcher (audio_output.cpp).
+    target_compile_definitions(PSPNative PRIVATE PSP_PORT_INPUT=1 PSP_PORT_AUDIO=1)
     include("${GENERIC_PORT_INPUT}/port_input.cmake")
     port_input_stage(PSPNative)
     # port_dlss (third_party/port_gfx): UpscaleFilter=DLSS in the DX12 present pass. C, built as C++ here.

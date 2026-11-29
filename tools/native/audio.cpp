@@ -1,4 +1,5 @@
 #include "audio_output.hpp"
+#include "port_input.h"
 #include <SDL.h>
 #include <algorithm>
 #include <array>
@@ -23,9 +24,21 @@ bool open_audio() {
     desired.format = AUDIO_S16SYS;
     desired.channels = 2;
     desired.samples = 1024;
-    device = SDL_OpenAudioDevice(nullptr, 0, &desired, &actual, 0);
+    // The sound output the player chose in the launcher (port_input), else the system default; the default
+    // also when the chosen one is not connected or will not open.
+    const char *chosen = port_input_audio_output(nullptr), *name = nullptr;
+    for (int i = 0, n = *chosen ? SDL_GetNumAudioDevices(0) : 0; i < n && !name; ++i)
+        if (port_input_audio_is(chosen, SDL_GetAudioDeviceName(i, 0))) name = SDL_GetAudioDeviceName(i, 0);
+    if (name) device = SDL_OpenAudioDevice(name, 0, &desired, &actual, 0);
+    if (!device) {
+        name = nullptr;
+        device = SDL_OpenAudioDevice(nullptr, 0, &desired, &actual, 0);
+    }
     if (!device) SDL_Log("Native audio unavailable: %s", SDL_GetError());
-    else SDL_PauseAudioDevice(device, 0);
+    else {
+        SDL_Log("Native audio output: %s", name ? name : "system default");
+        SDL_PauseAudioDevice(device, 0);
+    }
     return device != 0;
 }
 std::uint64_t frame_at(std::uint64_t time) {
