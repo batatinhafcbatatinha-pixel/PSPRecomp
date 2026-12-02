@@ -1,5 +1,7 @@
 # PSPRecomp (fork with game ports)
 
+**English** | [Português (Brasil)](docs/README.pt-BR.md)
+
 **Download:** [Windows](https://github.com/batatinhafcbatatinha-pixel/PSPRecomp/releases/latest/download/PSPRecomp-windows.zip) (source + `Launcher.exe`: unzip, open `Launcher.exe`) · [Linux](https://github.com/batatinhafcbatatinha-pixel/PSPRecomp/releases/latest/download/PSPRecomp-linux.zip) · [macOS](https://github.com/batatinhafcbatatinha-pixel/PSPRecomp/releases/latest/download/PSPRecomp-macos.zip) (source only, LF line endings, no launcher: build as [docs/LINUX_MACOS.md](docs/LINUX_MACOS.md) says; untested).
 
 Fork of [jessicanataliagta/PSPRecomp](https://github.com/jessicanataliagta/PSPRecomp) with game profiles in
