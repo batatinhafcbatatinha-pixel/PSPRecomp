@@ -393,30 +393,6 @@
               ]
             },
             {
-              "key": "SMAA",
-              "section": "Rendering",
-              "pt": "Antisserrilhado SMAA",
-              "en": "SMAA anti-aliasing",
-              "default": 0,
-              "restart": true,
-              "help_pt": "Pós-processamento leve, parecido com o FXAA.",
-              "help_en": "Light post-process, similar to FXAA.",
-              "choices": [
-                {
-                  "v": 0,
-                  "pt": "Desligado",
-                  "en": "Off",
-                  "word": "false"
-                },
-                {
-                  "v": 1,
-                  "pt": "Ligado",
-                  "en": "On",
-                  "word": "true"
-                }
-              ]
-            },
-            {
               "key": "GraphicsApi",
               "section": "Rendering",
               "pt": "API gráfica",
