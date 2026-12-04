@@ -241,9 +241,13 @@ def profile_codegen_options(port):
         return [], '{}'
 
     settings = None
-    settings_candidates = sorted((port.native / 'bin').glob('*.ini'))
+    settings_candidates = sorted((port.native / 'bin').glob('*Native.ini'))
     if not settings_candidates:
         settings_candidates = sorted((port.dir / 'config').glob('*Native.ini'))
+    if not settings_candidates:
+        # Before the first compile the game's ini is not there yet: the generic profile's default is what it starts from.
+        default = REPO / 'profiles' / 'generic' / 'config' / 'HostNative.ini'
+        settings_candidates = [default] if default.is_file() else []
     if len(settings_candidates) > 1:
         raise SystemExit(f'Choose one profile settings file for codegen under {settings_candidates[0].parent}')
     if settings_candidates:
@@ -257,7 +261,7 @@ def profile_codegen_options(port):
     if hooks.is_file():
         options.extend(['--hooks', str(hooks)])
     inputs = {
-        str(path.relative_to(port.dir)): hashlib.sha256(path.read_bytes()).hexdigest()
+        (str(path.relative_to(port.dir)) if path.is_relative_to(port.dir) else str(path)): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in [*lists, *([settings] if settings is not None else [])]
     }
     return options, json.dumps(inputs, sort_keys=True, separators=(',', ':'))

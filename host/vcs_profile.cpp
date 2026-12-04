@@ -7962,9 +7962,11 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
     auto wait_vblank = [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx) {
         const HostSlowSection slow_whole("wait_vblank");
         // PSPRECOMP_FRAME_SUMMARY=1: one line a minute (3600 vblank waits) with the worst gaps between
-        // vblank waits, so stalls can be measured without per-frame logging disturbing them.
+        // vblank waits and how many waits a second the game made (its frame rate when it waits once a frame),
+        // so stalls can be measured without per-frame logging disturbing them.
         if (static const bool summary = std::getenv("PSPRECOMP_FRAME_SUMMARY") != nullptr; summary) {
             static auto last = std::chrono::steady_clock::now();
+            static auto window = last;
             static std::uint32_t count = 0u, over100 = 0u, over50 = 0u;
             static long long worst = 0;
             const auto now = std::chrono::steady_clock::now();
@@ -7974,8 +7976,11 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
             over100 += ms > 100 ? 1u : 0u;
             over50 += ms > 50 ? 1u : 0u;
             if (++count >= 3600u) {
-                std::fprintf(stderr, "[frame-summary] vblank=%llu worst_ms=%lld over100=%u over50=%u%c",
-                             static_cast<unsigned long long>(display_vblank_index), worst, over100, over50, 10);
+                const double seconds = std::chrono::duration<double>(now - window).count();
+                std::fprintf(stderr, "[frame-summary] vblank=%llu waits_per_s=%.1f worst_ms=%lld over100=%u over50=%u%c",
+                             static_cast<unsigned long long>(display_vblank_index),
+                             seconds > 0.0 ? count / seconds : 0.0, worst, over100, over50, 10);
+                window = now;
                 count = over100 = over50 = 0u;
                 worst = 0;
             }
