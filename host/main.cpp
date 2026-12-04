@@ -8,7 +8,7 @@
 #include "display_window.hpp"
 #include "ge_gpu_backend.hpp"
 #include "vcs_profile.hpp"
-#include "ctw_hle.hpp"
+#include "psp_hle.hpp"
 #include "vcs_config.hpp"
 #include "vcs_bootstrap_paths.hpp"
 #include "vcs_project2dfx.hpp"
@@ -31,10 +31,6 @@
 #include <windows.h>
 #endif
 
-#if defined(CTW_HAS_OVERLAYS)
-namespace psprecomp { void register_generated_overlays(Runtime &runtime); }
-#endif
-
 namespace {
 
 #ifdef _WIN32
@@ -42,8 +38,8 @@ LONG WINAPI vcs_unhandled_exception_filter(EXCEPTION_POINTERS *info) noexcept {
     wchar_t module_path[32768]{};
     const DWORD module_len = GetModuleFileNameW(nullptr, module_path, 32768u);
     std::filesystem::path output = module_len != 0u
-        ? std::filesystem::path(module_path).parent_path() / L"CTWNative_crash.txt"
-        : std::filesystem::path(L"CTWNative_crash.txt");
+        ? std::filesystem::path(module_path).parent_path() / L"PSPNative_crash.txt"
+        : std::filesystem::path(L"PSPNative_crash.txt");
 
     FILE *file = nullptr;
     _wfopen_s(&file, output.c_str(), L"wb");
@@ -52,7 +48,7 @@ LONG WINAPI vcs_unhandled_exception_filter(EXCEPTION_POINTERS *info) noexcept {
             ? info->ExceptionRecord->ExceptionCode : 0ul;
         const void *address = info != nullptr && info->ExceptionRecord != nullptr
             ? info->ExceptionRecord->ExceptionAddress : nullptr;
-        std::fprintf(file, "CTWNative (async GE + cross-unit hot-register cache) unhandled exception\r\n");
+        std::fprintf(file, "PSPNative (async GE + cross-unit hot-register cache) unhandled exception\r\n");
         const auto module_base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
         const auto exception_pc = reinterpret_cast<std::uintptr_t>(address);
         const auto module_rva = exception_pc >= module_base ? exception_pc - module_base : 0u;
@@ -120,7 +116,7 @@ std::filesystem::path native_executable_directory(const char *argv0) {
         const DWORD length = GetModuleFileNameW(
             nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
         if (length == 0u)
-            throw psprecomp::Error("GetModuleFileNameW failed while locating CTWNative.exe");
+            throw psprecomp::Error("GetModuleFileNameW failed while locating PSPNative.exe");
         if (length < buffer.size() - 1u) {
             buffer.resize(length);
             return std::filesystem::path(buffer).parent_path();
@@ -128,15 +124,14 @@ std::filesystem::path native_executable_directory(const char *argv0) {
         buffer.resize(buffer.size() * 2u);
     }
 #else
-    return std::filesystem::absolute(argv0 != nullptr ? argv0 : "CTWNative").parent_path();
+    return std::filesystem::absolute(argv0 != nullptr ? argv0 : "PSPNative").parent_path();
 #endif
 }
 
 void validate_vcs_game_root(const std::filesystem::path &root) {
     if (std::getenv("PSPRECOMP_ALLOW_INCOMPLETE_ROOT") != nullptr) return;
 #if defined(PSPRECOMP_GENERIC_HOST)
-    /* The generic profile (any PSP game): the launcher copied and checked the
-     * whole disc, and these are Chinatown Wars' files. */
+    /* The generic profile receives a complete, verified disc tree. */
     (void)root;
     return;
 #endif
@@ -158,7 +153,7 @@ void validate_vcs_game_root(const std::filesystem::path &root) {
     }
     if (missing_count != 0u) {
         throw psprecomp::Error(
-            "Incomplete GTA Chinatown Wars game root: missing required boot file(s):" + missing.str() +
+            "Incomplete game root: missing required boot file(s):" + missing.str() +
             "\nRegenerate the compact root with tools/Gerar_pacote_minimo_VCS_v0_7.bat "
             "or provide a complete PSP_GAME/USRDIR tree. "
             "Set PSPRECOMP_ALLOW_INCOMPLETE_ROOT=1 only for low-level diagnostics.");
@@ -203,17 +198,11 @@ int main(int argc, char **argv) {
         const std::uint32_t user_arena_start =
             static_cast<std::uint32_t>((image_end + 0xFFu) & ~0xFFull);
         psprecomp::register_generated_functions(runtime);
-#if defined(CTW_HAS_OVERLAYS)
-        // Code overlays share fixed windows; Runtime routes each dispatch to the
-        // image currently present in guest memory.
-        psprecomp::register_generated_overlays(runtime);
-        std::cout << "Code overlays:        " << runtime.overlay_count() << '\n';
-#endif
         // Reads [SimulateHDR] out of the same ini. The effect itself is built
         // lazily on the first frame the Vulkan backend records.
         vcs::hdr_post_configure(configuration.source_path);
         vcs::install_profile(runtime, user_arena_start);
-        ctw::install_hle(runtime);
+        psp::install_hle(runtime);
 
         std::string gpu_backend_error;
         if (!vcs::initialize_ge_gpu_backend(gpu_backend_error))
@@ -224,7 +213,7 @@ int main(int argc, char **argv) {
                               " active=" + vcs::ge_gpu_backend_name(gpu_start.active));
         vcs::runtime_log_line(std::string("ge backend status=") + gpu_start.message);
 
-        std::cout << "CTWNative PSP bootstrap\n"
+        std::cout << "PSPNative PSP bootstrap\n"
                   << "Launch mode: "
                   << (paths.discovered_from_psp_data
                           ? "PSP_DATA beside executable"
@@ -300,10 +289,10 @@ int main(int argc, char **argv) {
                       << ") -- ThirteenAG WidescreenFixesPack\n";
         }
         for (const std::string &warning : configuration.warnings)
-            std::cerr << "CTWNative.ini warning: " << warning << "\n";
+            std::cerr << "PSPNative.ini warning: " << warning << "\n";
 
         if (runtime.function_count() == 0u) {
-            std::cout << "No generated CTW functions are linked yet. Run psp_recomp after exporting functions.csv from Ghidra.\n";
+            std::cout << "No generated functions are linked yet. Run psp_recomp after exporting functions.csv from Ghidra.\n";
             return 3;
         }
         if (const auto module = elf.find_module_info(runtime.memory(), psprecomp::kDefaultPspUserLoadBase)) {
@@ -491,7 +480,7 @@ int main(int argc, char **argv) {
         if (shutdown_diag) std::cerr << "[shutdown] after-gpu-shutdown\n";
         return runtime.stop_reason().empty() ? 0 : 4;
     } catch (const std::exception &e) {
-        std::cerr << "CTWNative error: " << e.what() << "\n";
+        std::cerr << "PSPNative error: " << e.what() << "\n";
         return 1;
     }
 }

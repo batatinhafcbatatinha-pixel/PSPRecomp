@@ -1,25 +1,24 @@
 # Third-party notices
 
-Components taken from other projects, with source, licence and what was taken. Per-profile bundles (FFmpeg, SMAA,
-HDR shaders, CloudWorks) are listed in `profiles/vcs/THIRD_PARTY.md` and sit beside the profile that uses them.
+Components taken from other projects, with source, licence and what was taken. Shared-host bundles (FFmpeg, SMAA,
+HDR shaders, CloudWorks) are kept under `host/third_party/` and `host/shaders/`.
 
 ## ThirteenAG / WidescreenFixesPack
 
 - Source: https://github.com/ThirteenAG/WidescreenFixesPack (plugin `GTAVCS.WidescreenFix`, the VCS Project2DFX
   sources and the "modern control scheme" behaviour).
 - Taken: on 2026-08-12, in the `initial release` commit `37e5469` of the upstream PSPRecomp project (author
-  Jessica_Natalia), before this fork existed. The git history of this repository shows nothing from this source added
-  later, apart from fork copies of the same files into `profiles/ctw` (commits `dbf6f0e`, `ec905b8`, 2026-11-07).
+  Jessica_Natalia), before this fork existed. The git history shows no later additions from this source.
   The follow-up commit `c792253` (2026-08-13, "widescreen fix crop") only edited a generated unit, which is removed.
-- What: the widescreen frustum/HUD-rectangle correction idea and arithmetic (`profiles/*/host/ge_renderer.cpp`,
-  `vcs_config.*`), the vehicle/camera input scheme and pad layout (`vcs_vehicle_input.*`, `vcs_camera_input.*`), the
-  entity LOD multiplier hook (`vcs_draw_distance_patch.cpp`) and the VCS LOD-light table
+- What: the widescreen frustum/HUD-rectangle correction idea and arithmetic (`host/ge_renderer.cpp`,
+  `host/vcs_config.*`), the vehicle/camera input scheme and pad layout (`host/vcs_vehicle_input.*`, `host/vcs_camera_input.*`), the
+  entity LOD multiplier hook (`host/vcs_draw_distance_patch.cpp`) and the VCS LOD-light table
   (`profiles/vcs/data/VCSProject2DFX_Lights.bin`, converted by `profiles/vcs/tools/import_project2dfx_lights.py`
   from the sources pinned at WidescreenFixesPack commit `37057d3883bd607ae047c9f031fe083c32b21c88`).
 - Licence at the time it was taken: **MIT, Copyright (c) 2018 ThirteenAG**. Since 2026-11-08 (WidescreenFixesPack
   commit `0328eb3`, as reported by the project's licence file) the project is **GPL-3.0**. Material already taken
   under MIT stays under MIT; **nothing newer than that may be taken into this MIT repository** (see
-  `docs/SOURCE_PROVENANCE.md`). The MIT text is also kept in `profiles/*/third_party/project2dfx/LICENSE.txt`.
+  `docs/SOURCE_PROVENANCE.md`). The MIT text is also kept in `host/third_party/project2dfx/LICENSE.txt`.
 
 ```
 MIT License

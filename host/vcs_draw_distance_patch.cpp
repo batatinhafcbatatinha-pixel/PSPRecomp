@@ -1,7 +1,7 @@
-// GTA Vice City Stories (PSP, ULUS-10160) - CTWNative draw-distance patch
-// Target: VCSRecomp Stage 40 / load base 0x08804000
+// Native draw-distance patch.
+// Target: PSP load base 0x08804000
 //
-// INI (CTWNative.ini):
+// INI (HostNative.ini):
 //
 // [DrawDistance]
 // Enabled = 1
@@ -14,7 +14,7 @@
 // For mission compatibility, keep Vehicles/NPCs <= 2.0 unless tested.
 //
 // Integration (no header required):
-//   1) Add this .cpp to CTWNative's target sources.
+//   1) Add this .cpp to the host target sources.
 //   2) In host/main.cpp, after register_generated_functions(runtime), declare/call:
 //        namespace vcs {
 //        void install_draw_distance_patch(psprecomp::Runtime &,
@@ -54,7 +54,6 @@ struct DrawDistanceConfig {
 
 DrawDistanceConfig g_config{};
 
-// ULUS-10160 / CTWNative AOT guest addresses.
 constexpr std::uint32_t kFarClipSetter          = 0x08A1AD6Cu;
 constexpr std::uint32_t kEntityLodSetup         = 0x08A24128u;
 constexpr std::uint32_t kEntityLodSetupContinue = 0x08A24138u;

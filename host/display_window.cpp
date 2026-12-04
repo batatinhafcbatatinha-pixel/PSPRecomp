@@ -2,7 +2,7 @@
 
 // The window title (the generic profile sets the name of the game it was built from).
 #ifndef PSPRECOMP_HOST_TITLE
-#define PSPRECOMP_HOST_TITLE L"CTWNative — GTA: Vice City Stories"
+#define PSPRECOMP_HOST_TITLE L"PSPNative"
 #endif
 #include "dx12_presenter.hpp"
 #include "ge_gpu_backend.hpp"
@@ -93,7 +93,7 @@ constexpr KeyBinding kKeyBindings[] = {
     {'Q', kPspLeft},           // Previous weapon / radio station
     {'E', kPspRight},          // Next weapon / radio station
     {'H', kPspLTrigger},       // Horn
-    {'Z', kPspLTrigger},       // L1 / R1 (CTW: alternate them to kick out of the sinking car)
+    {'Z', kPspLTrigger},       // L1 / R1
     {'C', kPspRTrigger},
     // The arrow keys stay on the D-pad: menus are navigated with them, and the
     // PSP D-pad is what the game's own front end reads.
@@ -304,7 +304,7 @@ void resolve_client_size(WindowState &state) {
         state.client_height = 272;
     }
 
-    // Backwards compatibility with the stage scripts that predate CTWNative.ini.
+    // Backwards compatibility with older stage scripts.
     // An explicit legacy scale overrides the windowed client dimensions only.
     if (!state.configuration.fullscreen) {
         const int legacy_scale = legacy_configured_scale();
@@ -483,7 +483,7 @@ void window_thread_main() {
     // The project does not define UNICODE, so IDC_ARROW expands to the ANSI
     // MAKEINTRESOURCE form; select the wide one explicitly.
     window_class.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-    window_class.lpszClassName = L"CTWNativeDisplay";
+    window_class.lpszClassName = L"PSPNativeDisplay";
     RegisterClassExW(&window_class);
 
     resolve_client_size(state);

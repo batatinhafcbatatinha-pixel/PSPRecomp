@@ -1,6 +1,7 @@
 # PSPRecomp profile guide
 
-A profile contains everything that is specific to one PSP title. The framework root contains only reusable Allegrex, ELF/PRX, memory, runtime and code-generation infrastructure.
+The framework root and `host/` contain reusable Allegrex, ELF/PRX, memory, runtime, code-generation and native PSP host
+infrastructure. A specialized profile contains only its additional title-specific behavior and build inputs.
 
 ## Recommended layout
 
@@ -11,7 +12,7 @@ profiles/<id>/
   config/          Profile configuration and analysis inputs
   data/            Redistributable profile data generated from compatible sources
   generated/       AOT C++ generated locally from the user's own executable (git-ignored, never committed)
-  host/            HLE, bootstrap, renderer/audio/input integration and patches
+  host/            Optional profile-specific host additions and patches
   scripts/         Current build, run and benchmark entry points
   tests/           Profile-specific regression tests
   tools/           Profile-specific generation or conversion helpers
@@ -33,17 +34,20 @@ Build the framework tools and run `psp_analyze` against the local executable. Ke
 
 Use the root `psp_recomp` when ordinary PSPRecomp lowering is sufficient. If a title needs verified, address-specific lowering, keep that code in a profile tool rather than hardcoding the address in `tools/codegen_main.cpp` or `src/runtime.cpp`.
 
-The VCS profile demonstrates this split with its own `vcs_recomp` target while the root `psp_recomp` remains game-neutral.
+The generic profile uses the root `psp_recomp` and shared `host/` implementation; specialized profiles can define their
+own generators while keeping the root tools game-neutral.
 
 ## 4. Implement the host profile
 
-Profile host code owns title-specific HLE behavior, bootstrap rules, display/audio/input integration and compatibility patches. Register guest replacements through `Runtime::register_function()` and PSP imports through `Runtime::register_hle()`.
+Profile host code owns additional title-specific HLE behavior and compatibility patches. The reusable bootstrap,
+display/audio/input integration and renderer remain in `host/`. Register guest replacements through
+`Runtime::register_function()` and PSP imports through `Runtime::register_hle()`.
 
 For heavily measured guest leaves, a profile may register a native implementation with `Runtime::register_native_fast_path()`. Generated profile code can enter it through `Runtime::invoke_native_fast_path()`. The native implementation stays in the profile; the reusable runtime contains no game address.
 
 ## 5. Add CMake integration
 
-Each profile supplies `profiles/<id>/CMakeLists.txt`. The root build adds only the profile selected through `-DPSPRECOMP_PROFILE=<id>`. A profile may define its own executable, generators, tests, renderer dependencies and post-build packaging.
+Each specialized profile supplies `profiles/<id>/CMakeLists.txt`. The root build adds only the profile selected through `-DPSPRECOMP_PROFILE=<id>`. A profile may define its own executable, generators, tests, extra dependencies and post-build packaging.
 
 A clean framework build must continue to work with:
 
@@ -106,4 +110,4 @@ source unchanged.
 
 ## 9. License boundaries
 
-Keep third-party notices with the profile component that needs them. Do not copy source from a project whose license is incompatible with the intended distribution model. Behavioral observations, hardware specifications and independently written implementations should be documented separately from copied third-party source.
+Keep third-party notices with the host or profile component that needs them. Do not copy source from a project whose license is incompatible with the intended distribution model. Behavioral observations, hardware specifications and independently written implementations should be documented separately from copied third-party source.

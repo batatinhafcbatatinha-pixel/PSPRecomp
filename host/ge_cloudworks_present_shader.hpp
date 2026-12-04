@@ -6,7 +6,7 @@ namespace vcs {
 // Density profiles, adaptive integration, sun shadow march, Beer-Lambert
 // extinction, Mie/Rayleigh lighting and front-to-back layer composition retain
 // the source equations and constants. The only platform adaptation is the
-// fullscreen input/ray contract used by CTWNative's DX12 backend.
+// fullscreen input/ray contract used by the PSP DX12 backend.
 // CloudWorks: Brian Tu (RTU), CC BY-NC-SA 3.0.
 inline constexpr char kCloudWorksPresentShaderHlsl[] = R"CLOUD_HLSL(
 // Cloud pass descriptor contract:

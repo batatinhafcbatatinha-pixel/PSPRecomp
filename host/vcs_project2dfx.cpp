@@ -594,7 +594,7 @@ void install_project2dfx(psprecomp::Runtime &runtime,
         const auto directory=ini_path.empty()?std::filesystem::current_path():ini_path.parent_path();
         g_performance_log.open(directory/"VCSProject2DFX.log",std::ios::trunc);
         if(g_performance_log){
-            g_performance_log << "CTWNative Project2DFX performance log\n"
+            g_performance_log << "PSPNative Project2DFX performance log\n"
                               << "renderer=procedural_fallback radius_multiplier="
                               << g_cfg.corona_radius_multiplier
                               << " segments=" << g_cfg.corona_segments

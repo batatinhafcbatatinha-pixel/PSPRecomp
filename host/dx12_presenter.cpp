@@ -267,7 +267,7 @@ float4 PSMain(VsOut input) : SV_TARGET { return SourceTexture.Sample(SourceSampl
 )HLSL";
     UINT compile_flags = D3DCOMPILE_OPTIMIZATION_LEVEL3 | D3DCOMPILE_WARNINGS_ARE_ERRORS;
     ComPtr<ID3DBlob> vs, ps, errors;
-    HRESULT hr = D3DCompile(shader, std::strlen(shader), "CTWNativeDx12Presenter", nullptr, nullptr,
+    HRESULT hr = D3DCompile(shader, std::strlen(shader), "PSPNativeDx12Presenter", nullptr, nullptr,
                             "VSMain", "vs_5_1", compile_flags, 0u, &vs, &errors);
     if (FAILED(hr)) {
         error = errors ? std::string(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize())
@@ -275,7 +275,7 @@ float4 PSMain(VsOut input) : SV_TARGET { return SourceTexture.Sample(SourceSampl
         return false;
     }
     errors.Reset();
-    hr = D3DCompile(shader, std::strlen(shader), "CTWNativeDx12Presenter", nullptr, nullptr,
+    hr = D3DCompile(shader, std::strlen(shader), "PSPNativeDx12Presenter", nullptr, nullptr,
                     "PSMain", "ps_5_1", compile_flags, 0u, &ps, &errors);
     if (FAILED(hr)) {
         error = errors ? std::string(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize())

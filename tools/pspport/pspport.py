@@ -9,7 +9,7 @@ A port folder holds game_files/ (the UMD, copied and checked by the launcher). E
   decrypt    game_files/PSP_GAME/SYSDIR/EBOOT.BIN -> build/EBOOT.dec (pspdecrypt, downloaded and compiled on this PC;
              an EBOOT that is already a plain ELF is copied)
   translate  psp_recomp --auto: the executable as C++ (build/gen)
-  ffmpeg     the FFmpeg 7.1 libraries the host plays videos and ATRAC audio with (shared with the ctw profile)
+  ffmpeg     the FFmpeg 7.1 libraries the shared host uses for video and ATRAC audio
   prepare    tools decrypt translate ffmpeg   (everything before compile)
   compile    compile and link build/native/bin/PSPNative.exe (profile "generic": the shared PSP host, no
              game-specific code)
@@ -268,10 +268,10 @@ def step_ffmpeg(port, args):
         run([need('pkg-config'), '--exists', 'libavcodec', 'libavformat', 'libavutil',
              'libswresample', 'libswscale', 'sdl2'])
         return
-    if (REPO / 'profiles/ctw/third_party/ffmpeg/lib/avcodec.lib').is_file() and not args.force:
+    if (REPO / 'host/third_party/ffmpeg/lib/avcodec.lib').is_file() and not args.force:
         log('- FFmpeg: already downloaded')
         return
-    run([sys.executable, REPO / 'profiles/ctw/scripts/fetch_ffmpeg.py'])
+    run([sys.executable, REPO / 'tools/pspport/fetch_ffmpeg.py'])
 
 
 def step_prepare(port, args):

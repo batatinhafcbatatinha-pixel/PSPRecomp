@@ -1,6 +1,6 @@
 # PSPRecomp architecture
 
-PSPRecomp has two layers: a reusable PSP execution framework and one or more title profiles.
+PSPRecomp has a reusable PSP execution framework, a shared native host, and optional specialized profiles.
 
 ## Framework
 
@@ -17,11 +17,13 @@ PSPRecomp has two layers: a reusable PSP execution framework and one or more tit
 
 The root tools provide executable analysis and generic C++ generation. Nothing in the framework is supposed to require a specific game address or game asset.
 
+## Shared host
+
+`host/` supplies the PSP HLE, bootstrap, renderer, audio, input and native guest-leaf implementations used by the generic build. The generic profile links translated guest code with this shared host; it does not bind the framework to a particular disc.
+
 ## Profiles
 
-A profile supplies everything needed to turn the framework into a native build for one title: generated guest code, HLE functions, title bootstrap, compatibility behavior, renderer/audio/input integration, native guest-leaf replacements and build packaging.
-
-The profile boundary is intentional. Optimizations that are valid because of a measured address, ABI or data layout in one game stay in that game's profile even when they use reusable runtime APIs.
+Optional specialized profiles add generated guest code, address-specific compatibility behavior and build packaging. The profile boundary keeps optimizations that depend on a measured address, ABI or data layout out of the reusable framework.
 
 ## Generated execution
 
@@ -29,4 +31,4 @@ Guest functions are emitted ahead of time as C++ and registered at their guest a
 
 ## Native fast paths
 
-`Runtime::register_native_fast_path(address, callback)` is the extension point for a profile to replace a measured guest leaf without adding title-specific code to `psprecomp_core`. Profile-generated code enters through `Runtime::invoke_native_fast_path()` and falls back to the generated function if no profile callback is registered.
+`Runtime::register_native_fast_path(address, callback)` is the extension point for a specialized profile to replace a measured guest leaf without adding address-specific code to `psprecomp_core`. Profile-generated code enters through `Runtime::invoke_native_fast_path()` and falls back to the generated function if no profile callback is registered.

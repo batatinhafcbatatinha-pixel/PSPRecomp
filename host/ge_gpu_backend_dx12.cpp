@@ -758,7 +758,7 @@ std::size_t blend_variant(const GeGpuDrawDescriptor &draw) noexcept {
     }
     if (eq == 0u && src == 2u && dst == 10u &&
         (draw.blend_fix_dest & 0x00FFFFFFu) == 0x00FFFFFFu) return 5u;
-    // Everything else (CTW: subtractive shadows, multiplicative water layers...) goes through the
+    // Everything else (subtractive shadows, multiplicative water layers...) goes through the
     // general mapping below instead of being drawn opaque.
     return 6u;
 }
@@ -1158,7 +1158,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
 )HLSL";
     UINT flags = D3DCOMPILE_OPTIMIZATION_LEVEL3 | D3DCOMPILE_WARNINGS_ARE_ERRORS;
     ComPtr<ID3DBlob> errors;
-    HRESULT hr = D3DCompile(shader, std::strlen(shader), "CTWNativeDX12GE", nullptr, nullptr,
+    HRESULT hr = D3DCompile(shader, std::strlen(shader), "PSPNativeDX12GE", nullptr, nullptr,
                             "VSMain", "vs_5_1", flags, 0u, &s.vertex_shader, &errors);
     if (FAILED(hr)) {
         error = errors ? std::string(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize())
@@ -1166,7 +1166,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
         return false;
     }
     errors.Reset();
-    hr = D3DCompile(shader, std::strlen(shader), "CTWNativeDX12GE", nullptr, nullptr,
+    hr = D3DCompile(shader, std::strlen(shader), "PSPNativeDX12GE", nullptr, nullptr,
                     "VSMainPacked0115", "vs_5_1", flags, 0u,
                     &s.packed_0115_vertex_shader, &errors);
     if (FAILED(hr)) {
@@ -1175,7 +1175,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
         return false;
     }
     errors.Reset();
-    hr = D3DCompile(shader, std::strlen(shader), "CTWNativeDX12GE", nullptr, nullptr,
+    hr = D3DCompile(shader, std::strlen(shader), "PSPNativeDX12GE", nullptr, nullptr,
                     "PSMain", "ps_5_1", flags, 0u, &s.pixel_shader, &errors);
     if (FAILED(hr)) {
         error = errors ? std::string(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize())
@@ -1185,7 +1185,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
 
     const char *present = kCloudWorksPresentShaderHlsl;
     errors.Reset();
-    hr = D3DCompile(present, std::strlen(present), "CTWNativeDX12GEPresent", nullptr, nullptr,
+    hr = D3DCompile(present, std::strlen(present), "PSPNativeDX12GEPresent", nullptr, nullptr,
                     "PresentVS", "vs_5_1", flags, 0u, &s.present_vertex_shader, &errors);
     if (FAILED(hr)) {
         error = errors ? std::string(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize())
@@ -1193,7 +1193,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
         return false;
     }
     errors.Reset();
-    hr = D3DCompile(present, std::strlen(present), "CTWNativeDX12GEPresent", nullptr, nullptr,
+    hr = D3DCompile(present, std::strlen(present), "PSPNativeDX12GEPresent", nullptr, nullptr,
                     "PresentPS", "ps_5_1", flags, 0u, &s.present_pixel_shader, &errors);
     if (FAILED(hr)) {
         error = errors ? std::string(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize())
@@ -1207,7 +1207,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
     // but compile this faithful large port with the same optimisation and let
     // genuine HLSL errors remain fatal.
     const UINT cloud_flags = D3DCOMPILE_OPTIMIZATION_LEVEL3;
-    hr = D3DCompile(present, std::strlen(present), "CTWNativeDX12GECloudMarch",
+    hr = D3DCompile(present, std::strlen(present), "PSPNativeDX12GECloudMarch",
                     nullptr, nullptr, "CloudMarchPS", "ps_5_1", cloud_flags, 0u,
                     &s.cloud_target_pixel_shader, &errors);
     if (FAILED(hr)) {
@@ -1217,7 +1217,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
         return false;
     }
     errors.Reset();
-    hr = D3DCompile(present, std::strlen(present), "CTWNativeDX12GECloudTemporalResolve",
+    hr = D3DCompile(present, std::strlen(present), "PSPNativeDX12GECloudTemporalResolve",
                     nullptr, nullptr, "CloudTemporalResolvePS", "ps_5_1", cloud_flags, 0u,
                     &s.cloud_resolve_pixel_shader, &errors);
     if (FAILED(hr)) {
@@ -1227,7 +1227,7 @@ float4 PSMain(VSOut input) : SV_TARGET {
         return false;
     }
     errors.Reset();
-    hr = D3DCompile(present, std::strlen(present), "CTWNativeDX12GECloudComposite",
+    hr = D3DCompile(present, std::strlen(present), "PSPNativeDX12GECloudComposite",
                     nullptr, nullptr, "CloudCompositePS", "ps_5_1", flags, 0u,
                     &s.cloud_composite_pixel_shader, &errors);
     if (FAILED(hr)) {

@@ -159,7 +159,7 @@ struct TimingConfiguration {
     // Native VCS renders every other 59.94 Hz vblank (30 FPS). 60 removes that
     // skip; 120/240 also raise the virtual display cadence so they are real
     // game-frame targets rather than duplicated presentation frames.
-    std::uint32_t frame_rate{30u}; // CTW: stock PSP timing (60 Hz vblank); the game paces itself by vblanks
+    std::uint32_t frame_rate{30u}; // Stock PSP timing (60 Hz vblank); many games pace themselves by vblanks.
     bool realtime_speed_diagnostics{false};
     std::uint64_t realtime_speed_interval_vblanks{120u};
 };
@@ -169,7 +169,7 @@ struct DiagnosticsConfiguration {
     // DirectX 12 device/present errors, missing-asset reports and other host
     // faults that may not stay visible on a closed console window.
     bool log_to_file{false};
-    std::string log_file{"CTWNative.log"};
+    std::string log_file{"PSPNative.log"};
     bool flush_every_line{true};
 };
 
@@ -278,7 +278,7 @@ struct VcsConfiguration {
 // for deterministic tests and small configuration tools.
 [[nodiscard]] VcsConfiguration load_vcs_configuration(const std::filesystem::path &path);
 
-// Loads PSPRECOMP_CONFIG when set, otherwise <executable_dir>/CTWNative.ini.
+// Loads PSPRECOMP_CONFIG when set, otherwise <executable_dir>/HostNative.ini.
 // Missing files are not errors: defaults deliberately reproduce PSP 480x272.
 void initialize_vcs_configuration(const std::filesystem::path &executable_directory);
 

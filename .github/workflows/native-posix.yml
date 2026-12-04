@@ -36,6 +36,6 @@ jobs:
         run: |
           for f in tools/build-posix.sh profiles/*/*.sh; do bash -n "$f"; done
           python3 -m py_compile tools/pspport/pspport.py tools/pspport/posix_profile.py
-          python3 -c "import json; [json.load(open(f, encoding='utf-8')) for f in ('launcher.json', 'profiles/ctw/setup.json')]"
+          python3 -c "import json; json.load(open('launcher.json', encoding='utf-8'))"
       - name: Framework tests
         run: ctest --test-dir build/posix --output-on-failure

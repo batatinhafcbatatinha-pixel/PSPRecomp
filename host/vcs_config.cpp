@@ -2,7 +2,7 @@
 
 // The settings file beside the executable (the generic profile builds PSPNative.exe with PSPNative.ini).
 #ifndef PSPRECOMP_HOST_INI
-#define PSPRECOMP_HOST_INI "CTWNative.ini"
+#define PSPRECOMP_HOST_INI "HostNative.ini"
 #endif
 
 #include <algorithm>
@@ -763,7 +763,7 @@ VcsConfiguration load_vcs_configuration(const std::filesystem::path &path) {
         // These sections belong to the optional Project2DFX module, which
         // deliberately owns its parser so it can be compiled independently of
         // the core display/input configuration. They are nevertheless valid
-        // CTWNative.ini sections and must not be reported as unknown here.
+        // HostNative.ini sections and must not be reported as unknown here.
         else if (section == "project2dfx" || section == "project 2dfx" ||
                  section == "lodlights" || section == "lod lights" ||
                  section == "trafficlights" || section == "traffic lights" ||

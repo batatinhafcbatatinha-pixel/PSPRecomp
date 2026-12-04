@@ -5,8 +5,8 @@
   "games_dir": "profiles",
   "setup": "tools/port-installer/setup/setup.ps1",
   "tools_dir": ".local/tools",
-  "exe": "build/native/bin/CTWNative.exe",
-  "ini": "build/native/bin/CTWNative.ini",
+  "exe": "build/native/bin/PSPNative.exe",
+  "ini": "build/native/bin/PSPNative.ini",
   "section": "opcoes",
   "vulkan_dir": null,
   "deps": {
@@ -447,8 +447,8 @@
   },
   "generic_label": "^[A-Z]{4}-\\d{5}$",
   "linux": {
-    "exe": "build/native/bin/CTWNative",
-    "ini": "build/native/bin/CTWNative.ini",
+    "exe": "build/native/bin/PSPNative",
+    "ini": "build/native/bin/PSPNative.ini",
     "packages": {
       "apt": [
         "clang",
@@ -551,8 +551,8 @@
     }
   },
   "macos": {
-    "exe": "build/native/bin/CTWNative",
-    "ini": "build/native/bin/CTWNative.ini",
+    "exe": "build/native/bin/PSPNative",
+    "ini": "build/native/bin/PSPNative.ini",
     "packages": {
       "brew": [
         "pkg-config",

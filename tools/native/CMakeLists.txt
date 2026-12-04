@@ -2,7 +2,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/posix.cmake")
 set(native_host_index 0)
 foreach(host_dir IN ITEMS
-        "${PROJECT_SOURCE_DIR}/profiles/ctw/host"
+        "${PROJECT_SOURCE_DIR}/host"
         "${PROJECT_SOURCE_DIR}/profiles/vcs/host")
     math(EXPR native_host_index "${native_host_index} + 1")
     file(GLOB host_sources CONFIGURE_DEPENDS "${host_dir}/*.cpp")

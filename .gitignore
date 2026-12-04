@@ -3,6 +3,11 @@
 /build/
 CMakeUserPresets.json
 
+# Local per-title profile directories; only the shared profiles stay versioned.
+/profiles/*/
+!/profiles/generic/
+!/profiles/vcs/
+
 # Build directories created outside /out/ (per-stage trees use names like b457_perf)
 b*_perf/
 cmake-build-*/
@@ -58,8 +63,8 @@ __pycache__/
 /profiles/*/setup-log.txt
 /profiles/*/game-install-report.json
 /profiles/*/.game-install.lock
-/profiles/*/third_party/ffmpeg/lib/
-/profiles/*/third_party/ffmpeg/bin/
+/host/third_party/ffmpeg/lib/
+/host/third_party/ffmpeg/bin/
 
 # Recompiler output of a game's code is generated on the user's machine from the user's own executable
 /profiles/*/generated/

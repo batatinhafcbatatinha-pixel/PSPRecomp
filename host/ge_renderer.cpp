@@ -230,10 +230,8 @@ bool gpu_hardware_transform_enabled() noexcept {
 // PSPRECOMP_GE_GPU_HW_CULL=1 re-enables it for whoever debugs it next.
 bool gpu_hardware_cull_enabled() noexcept {
     static const bool enabled = [] {
-        // CTW: ON by default. Chinatown Wars draws blended layers (clouds, water, light volumes) whose
-        // back faces must be culled; with culling off every other triangle was blended twice, a
-        // diamond pattern over clouds and water. Checked against the intro and airport scenes: no
-        // model goes missing with culling on. PSPRECOMP_GE_GPU_HW_CULL=0 turns it off.
+        // ON by default. Blended layers can otherwise be drawn twice when both faces are submitted.
+        // PSPRECOMP_GE_GPU_HW_CULL=0 turns it off.
         const char *text = std::getenv("PSPRECOMP_GE_GPU_HW_CULL");
         return text == nullptr || *text == '\0' || std::strcmp(text, "0") != 0;
     }();
@@ -2533,7 +2531,7 @@ bool decode_texture_rgba_into(const psprecomp::GuestMemory &memory,
     };
 
     static const bool parallel_texture_decode = [] {
-        // Off by default: CTW streams hundreds of 256x256 CLUT textures while driving, and fanning
+        // Off by default: scenes that stream many 256x256 CLUT textures can make fanning
         // each one out to the shared row pool cost a fixed ~5 ms (workers preempted on a busy
         // machine hold their chunk for a scheduler quantum) against well under 1 ms serially.
         const char *text = std::getenv("PSPRECOMP_GE_PARALLEL_TEXTURE_DECODE");
@@ -4282,7 +4280,7 @@ bool render_ge_primitive(psprecomp::GuestMemory &memory,
             return list;
         }();
         // GPU targets hold pixels, not PSP memory, and the DX12 backend gives each VRAM address a single
-        // logical size per frame. CTW's bloom reuses the same two buffers for every level of its pyramid
+        // logical size per frame. Bloom reuses the same two buffers for every level of its pyramid
         // (0x110000 is drawn 256 wide, then 64 wide; 0x132000 128 and 32), which that model cannot hold:
         // the levels land on top of each other and the composite washes the screen out to white. A target
         // that has been drawn with more than one stride is treated as aliased and the passes that sample

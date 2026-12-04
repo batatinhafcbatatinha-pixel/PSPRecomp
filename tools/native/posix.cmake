@@ -24,7 +24,7 @@ endif()
 
 # FFmpeg: pkg-config first. Without it, look for the libraries by name, including the versioned
 # runtime sonames of FFmpeg 7 for hosts that install no development symlinks, and keep the
-# FFmpeg 7 headers the profile ships.
+# FFmpeg 7 headers the shared host ships.
 set(PSPRECOMP_HOST_FFMPEG_PKG OFF)
 if(PkgConfig_FOUND)
     pkg_check_modules(HOST_MEDIA IMPORTED_TARGET GLOBAL
@@ -62,7 +62,7 @@ function(psprecomp_posix_host target host_dir)
         endif()
         target_link_libraries(${target} PRIVATE PkgConfig::HOST_MEDIA)
     else()
-        target_include_directories(${target} PRIVATE "${host_dir}/../third_party/ffmpeg/include")
+        target_include_directories(${target} PRIVATE "${host_dir}/third_party/ffmpeg/include")
         target_link_libraries(${target} PRIVATE ${PSPRECOMP_HOST_FFMPEG_LIBS})
     endif()
     target_sources(${target} PRIVATE

@@ -53,7 +53,7 @@ void runtime_log_initialize(const VcsConfiguration &configuration) {
     if (s.file.is_open()) s.file.close();
     if (!s.enabled) return;
     std::filesystem::path file_name = configuration.diagnostics.log_file;
-    if (file_name.empty()) file_name = "CTWNative.log";
+    if (file_name.empty()) file_name = "PSPNative.log";
     s.path = configuration.executable_directory / file_name;
     s.file.open(s.path, std::ios::out | std::ios::trunc);
     if (!s.file) {
@@ -61,7 +61,7 @@ void runtime_log_initialize(const VcsConfiguration &configuration) {
         s.path.clear();
         return;
     }
-    s.file << "CTWNative runtime log\n";
+    s.file << "PSPNative runtime log\n";
     s.file << "stage=45.9-async-ge-cross-unit-hot-register-cache\n";
     s.file << "config=" << configuration.source_path.string() << '\n';
     s.file << "started=" << timestamp_now() << "\n\n";

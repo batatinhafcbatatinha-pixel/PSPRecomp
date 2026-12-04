@@ -6,10 +6,9 @@ macOS. Expect compile errors and runtime bugs; please report them.
 ## What is supported
 
 - The framework and tools (`psp_recomp`, `psp_analyze`, `dump_function`) and the tests: plain CMake, no extra libraries.
-- The profile in `profiles/ctw` and discs without a profile (`profiles/generic`, `tools/pspport`): decrypt, translate, compile and
-  play from your own disc files. The launcher uses the `linux` / `macos` blocks of `launcher.json` and `profiles/ctw/setup.json`.
-- The profile in `profiles/vcs` builds with `profiles/vcs/build-linux.sh` / `build-macos.sh` once you have translated your own
-  executable into `profiles/vcs/generated` (see its README). It is not installed by the launcher.
+- The generic profile (`profiles/generic`, `tools/pspport`): decrypt, translate, compile and play from your own disc files.
+  The launcher uses the `linux` / `macos` blocks of `launcher.json`.
+- The optional upstream profile has separate build instructions in its own directory and is not installed by the launcher.
 
 ## How it differs from Windows
 
@@ -31,17 +30,18 @@ Packages: a C++20 compiler (clang or g++ 11+), CMake 3.20+, Ninja, pkg-config, S
 - macOS: `xcode-select --install`, then `brew install cmake ninja pkg-config sdl2 ffmpeg`
 
 ```
-bash tools/build-posix.sh            # tools, tests and the host libraries, no game content
-profiles/ctw/build-linux.sh          # or build-macos.sh; needs game_files/ with your disc
-profiles/ctw/Play.sh
+bash tools/build-posix.sh            # tools, tests and shared host libraries, no game content
+python3 tools/pspport/pspport.py prepare --port .local/ports/<id>
+python3 tools/pspport/pspport.py compile --port .local/ports/<id>
+python3 tools/pspport/pspport.py play --port .local/ports/<id>
 ```
 
-CMake option `PSPRECOMP_BUILD_NATIVE_HOST=ON` (Linux/macOS only, default OFF) compiles the host sources of the profiles
-without any generated code; CI uses it.
+CMake option `PSPRECOMP_BUILD_NATIVE_HOST=ON` (Linux/macOS only, default OFF) compiles the shared host and optional profile
+host libraries without generated code; CI uses it.
 
 ## Known not to work
 
 - Direct3D 12 / Vulkan renderers, `SimulateHDR`, the GPU backend options, DXGI card choice.
-- Windows-only profile scripts (`.cmd`, `.bat`) and the `scripts/` helpers that download Windows FFmpeg builds.
+- Windows-only profile scripts (`.cmd`, `.bat`) and the helper that downloads Windows FFmpeg builds.
 - No game install has been tried through the launcher on either system; macOS Intel and Apple silicon are both unchecked.
 - Speed is unknown: the software renderer is much slower than the Direct3D 12 path.

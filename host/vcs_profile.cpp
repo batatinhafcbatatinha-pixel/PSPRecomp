@@ -469,7 +469,7 @@ struct DeferredIoResume {
 };
 
 std::uint32_t io_handoff_release_pc(std::uint32_t handoff_pc) {
-    // The VCS world-stream release points do not exist in Chinatown Wars.
+    // No world-stream release point is configured for this host path.
     return handoff_pc;
 }
 
@@ -482,7 +482,7 @@ std::uint32_t io_handoff_release_pc(std::uint32_t handoff_pc) {
 // corresponding clear-event/set-0x4 transaction has committed.
 std::uint32_t uncommitted_world_stream_release_pc(psprecomp::Runtime &runtime,
                                                    std::uint32_t request) {
-    // VCS-only world-stream transaction; Chinatown Wars has no such manager.
+    // World-stream transaction for the selected VCS profile.
     if (request != 0u || runtime.memory().size() != 0u) return 0u;
     constexpr std::uint32_t world_stream_manager = 0x08E91200u;
     constexpr std::uint32_t active_offset = 628u;
@@ -1489,7 +1489,7 @@ enum class SasVoiceType : std::uint8_t {
     Off,
     Vag,
     Noise,
-    // 16-bit signed mono PCM (__sceSasSetVoicePCM); Chinatown Wars uses it.
+    // 16-bit signed mono PCM (__sceSasSetVoicePCM).
     Pcm,
 };
 
@@ -3119,11 +3119,11 @@ void maybe_dump_waits() {
         for (const auto &w : list)
             std::cerr << "[waitdump] join " << tuid << " waiter=" << w.uid << " pc=" << psprecomp::hex32(w.context.pc) << "\n";
     if (dump_mutex_waiters_hook != nullptr) dump_mutex_waiters_hook();
-    // CTW display/GE handshake globals (vblank handler 0x0890E3D8, SysManager gate 0x08A752AC).
+    // Display/GE handshake globals.
     if (wait_dump_runtime != nullptr) {
         auto &memory = wait_dump_runtime->memory();
         const auto word = [&](std::uint32_t address) { return memory.contains(address, 4u) ? memory.load32(address) : 0xDEADDEADu; };
-        std::fprintf(stderr, "[waitdump] ctw gate=%08X busy=%08X pending=%08X done=%08X vbl=%08X/%08X g7060=%08X\n",
+        std::fprintf(stderr, "[waitdump] psp gate=%08X busy=%08X pending=%08X done=%08X vbl=%08X/%08X g7060=%08X\n",
                      word(0x08B58FB4u), word(0x08B58F94u), word(0x08B58F98u), word(0x08B58FA8u),
                      word(0x08B58FACu), word(0x08B58FB0u), word(0x08B58FA0u));
     }
@@ -3190,7 +3190,7 @@ bool activate_next_thread(psprecomp::AllegrexContext &ctx, const char *reason) {
             }
         }
         if (idle_diag && earliest > virtual_time_us + 2000u) {
-            // Small jumps add up (CTW spun 2 s of guest time in ~0.4 s): log every jump over 2 ms,
+            // Small jumps add up: log every jump over 2 ms,
             // capped, so the waiter that keeps the machine idle can be named.
             static unsigned printed = 0u;
             if (printed++ < 4000u)
@@ -3285,7 +3285,7 @@ bool seen_real_vblank_wait = false;
 bool fire_synthetic_vblank(psprecomp::AllegrexContext &ctx) {
     const HostSlowSection slow_section("fire_synthetic_vblank");
     // PSPRECOMP_SYNTH_VBLANK: 1 (default) always, "boot" only until the game's first real vblank
-    // wait, 0 never. A/B switch for the CTW driving stalls (118 synthetic vblanks in one stall).
+    // wait, 0 never. A/B switch for synthetic-vblank timing.
     static const int mode = [] {
         const char *text = std::getenv("PSPRECOMP_SYNTH_VBLANK");
         if (text == nullptr || *text == '\0') return 1;
@@ -3736,9 +3736,9 @@ void queue_guest_callback_chain(psprecomp::AllegrexContext &ctx,
     if (callbacks.empty()) return;
     // The GE renders in parallel on a PSP: a list's FINISH/SIGNAL callbacks arrive some time after
     // sceGeListEnQueue returns. Lists execute synchronously here, so without a delay the callback ran
-    // before the CPU went on. CTW's main thread starts its memory-stick worker right after a frame is
-    // queued and the worker sleeps until the GE finish callback wakes it; firing the callback first
-    // lost that wakeup and the game stalled ~2 s (every autosave/memory-stick check).
+    // before the CPU went on. A memory-stick worker may start just after a frame is
+    // queued and sleep until the GE finish callback wakes it; firing the callback first
+    // can lose that wakeup and stall the worker.
     // PSPRECOMP_GE_CALLBACK_LATENCY_US (default 0 = immediate) sets the delay in guest time. EXPERIMENTAL:
     // 1000-5000 us removed the memstick stall but stretched Bink intro frames to 16-20 s of guest time.
     static const std::uint64_t latency_us = [] {
@@ -4383,7 +4383,7 @@ void dump_gpu_internal_frame_if_requested(std::uint64_t vblank) {
         output_path = path;
     } else {
         std::ostringstream name;
-        name << "CTWNative_internal_" << report.offscreen_width << 'x'
+        name << "PSPNative_internal_" << report.offscreen_width << 'x'
              << report.offscreen_height << "_vblank_" << std::setw(6)
              << std::setfill('0') << report.game_frame_vblank << ".ppm";
         output_path = name.str();
@@ -4575,7 +4575,7 @@ void limit_frame_rate() {
     auto target = wall_anchor + std::chrono::microseconds(virtual_time_us - guest_anchor);
     const auto now = std::chrono::steady_clock::now();
     // Guest time can run far ahead of the wall clock in one frame: a polling loop credits a
-    // starvation tick per dispatch, and CTW spun ~2 s of guest time in 0.3 s of host time. Paying
+    // starvation tick per dispatch, and guest time ran far ahead of host time. Paying
     // that back here froze the picture for 1.7 s. Sleep at most a few periods and re-anchor the rest.
     if (const auto max_sleep = std::chrono::microseconds(virtual_vblank_period_us() * 4u);
         target - now > max_sleep) {
@@ -5633,7 +5633,7 @@ void consume_event_flag(EventFlagRecord &flag, std::uint32_t requested, std::uin
 }
 
 // ---------------------------------------------------------------------------
-// Chinatown Wars imports that the VCS host never needed.  Kept in this file
+// Additional PSP imports. Kept in this file
 // because they share the thread, file, SAS and utility state above.
 // ---------------------------------------------------------------------------
 struct MutexWaiter {
@@ -5767,7 +5767,7 @@ void mutex_hand_off(MutexRecord &mutex) {
     enqueue_continuation(waiter.uid, waiter.context);
 }
 
-void install_ctw_missing_hle(psprecomp::Runtime &runtime) {
+void install_psp_missing_hle(psprecomp::Runtime &runtime) {
     mutex_table = MutexTable{};
     io_async_results.clear();
     osk_dialog = SimpleDialogState{};
@@ -6216,7 +6216,7 @@ void install_ctw_missing_hle(psprecomp::Runtime &runtime) {
 
 void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start) {
     // VCS native leaves and its frame-limiter patch address VCS code; none are
-    // installed for Chinatown Wars.
+    // installed by this shared host.
     std::cerr << "[frame-rate] target=" << configured_game_frame_rate()
               << " virtual_display=" << virtual_display_refresh_hz() << " Hz\n";
     file_table = FileTable{};
@@ -6510,7 +6510,7 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
         [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx) {
             // Exit *and delete*: the PSP frees the thread's stack back to the user
             // partition.  Keeping it reserved shrank sceKernelMaxFreeMemSize, and
-            // Chinatown Wars sizes its whole game heap from that value.
+            // The guest may size its heap from that value.
             const std::int32_t uid = thread_table.current_uid;
             if (auto current = thread_table.threads.find(uid); current != thread_table.threads.end())
                 current->second.exit_status = ctx.gpr[4];
@@ -10559,7 +10559,7 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
             ctx.set_gpr(2, static_cast<std::uint32_t>(read));
         });
 
-    install_ctw_missing_hle(runtime);
+    install_psp_missing_hle(runtime);
 }
 
 

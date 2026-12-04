@@ -47,7 +47,7 @@ BootstrapPaths resolve_bootstrap_paths(
             << "Recommended EBOOT path:\n  "
             << (root / "PSP_GAME/SYSDIR/EBOOT_DECRYPTED.ELF").string() << "\n"
             << "Command-line launch remains available:\n"
-            << "  CTWNative <decrypted EBOOT> [game_root]";
+            << "  PSPNative <decrypted EBOOT> [game_root]";
     throw psprecomp::Error(message.str());
 }
 

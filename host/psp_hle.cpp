@@ -1,10 +1,10 @@
-#include "ctw_hle.hpp"
+#include "psp_hle.hpp"
 
 #include <array>
 #include <cstdint>
 #include <utility>
 
-namespace ctw {
+namespace psp {
 namespace {
 
 // Network and DRM libraries only back the multiplayer modes, which have no
@@ -49,4 +49,4 @@ void install_hle(psprecomp::Runtime &runtime) {
     }
 }
 
-} // namespace ctw
+} // namespace psp

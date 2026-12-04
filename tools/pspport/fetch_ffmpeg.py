@@ -1,7 +1,7 @@
-"""FFmpeg 7.1 shared libraries (import .lib + DLLs) for CTWNative, matching the headers in third_party/ffmpeg/include.
+"""FFmpeg 7.1 shared libraries (import .lib + DLLs) for the shared PSP host.
 
-Downloads the pinned Gyan.dev build (SHA-256 checked) and copies the five libraries the game uses into
-third_party/ffmpeg/lib and bin (both ignored by Git).
+Downloads the pinned Gyan.dev build (SHA-256 checked) and copies the required libraries into
+host/third_party/ffmpeg/lib and bin (both ignored by Git).
 """
 import hashlib
 import io
@@ -9,14 +9,14 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 URL = 'https://github.com/GyanD/codexffmpeg/releases/download/7.1/ffmpeg-7.1-full_build-shared.zip'
 SHA256 = 'fedf38dbdd00fa189da06afb0abba69a19312412e05fa2e8e89b3c06aafebcdc'
 LIBS = ('avcodec', 'avformat', 'avutil', 'swresample', 'swscale')
 
 
 def main():
-    dest = ROOT / 'third_party/ffmpeg'
+    dest = ROOT / 'host/third_party/ffmpeg'
     print('Downloading FFmpeg 7.1 (about 70 MB)', flush=True)
     with urllib.request.urlopen(urllib.request.Request(URL, headers={'User-Agent': 'psprecomp-setup'}), timeout=300) as r:
         data = r.read()
