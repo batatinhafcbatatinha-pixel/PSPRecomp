@@ -30,7 +30,7 @@ Output of the recompiler for a game's code (`profiles/*/generated/`, `build/gen`
 captures, game data and disassembly never enter the repository; they are produced on the user's machine from the
 user's own files and are git-ignored. The checked-in `profiles/vcs/generated/` inherited from upstream was removed
 for this reason. Host code must be written from observed behaviour and public documents, not by transcribing game
-routines (a CTW inflate file that said so was removed; a replacement is to be written from RFC 1951 or zlib and
+routines (an inflate file that said so was removed; a replacement is to be written from RFC 1951 or zlib and
 recorded in `THIRD_PARTY_NOTICES.md`).
 
 ## WidescreenFixesPack (ThirteenAG)

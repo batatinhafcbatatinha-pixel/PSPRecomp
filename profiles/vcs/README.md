@@ -29,7 +29,7 @@ unit span recorded in the old `auto_codegen_report.json`; the optional `tools/op
 it.) **Known gap:** the removed copy had hand-edited call sites in four units (host hooks for widescreen, camera, vehicle
 input and entity LOD). The generator does not emit them, so a freshly generated corpus runs without those features
 until they are re-expressed as a post-generation patch step written from the host functions in `host/`. The VCS
-profile is therefore not a one-click build yet; the CTW profile (`profiles/ctw`) is, via the launcher.
+profile is therefore not a one-click build yet; discs without a profile build through `profiles/generic` via the launcher.
 
 ## Source layout
 

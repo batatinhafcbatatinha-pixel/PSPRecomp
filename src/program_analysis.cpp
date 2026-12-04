@@ -330,7 +330,7 @@ void collect_unrelocated_exec_word_pointers(const Elf32Image &elf,
     }
 }
 
-// Stripped EXEC images (GTA CTW) build vtables at run time, so default
+// Stripped EXEC images (seen in one title) build vtables at run time, so default
 // methods such as a bare `jr ra; nop` at 0x08BB8110 are reached only through
 // heap pointers.  A small leaf that starts right after alignment padding
 // (`nop`, preceded by `nop` or `jr ra`) and returns within a few instructions
@@ -394,7 +394,7 @@ void collect_unrelocated_jump_tables(const Elf32Image &elf,
                 if (pc < 4u * k || !word_at(pc - 4u * k, lw)) break;
                 if (op(lw) != 0x23u || rt(lw) != target_reg) continue;
                 std::uint32_t regs = 1u << rs(lw);
-                // %lo may sit in the lw offset or in an `addiu b,b,%lo(table)` before the addu (GTA CTW 0x08AF5B44).
+                // %lo may sit in the lw offset or in an `addiu b,b,%lo(table)` before the addu (seen at 0x08AF5B44 in one title).
                 std::uint32_t low = simm(lw);
                 for (std::uint32_t j = k + 1u; j < k + 12u; ++j) {
                     std::uint32_t w{};
@@ -429,7 +429,7 @@ void collect_unrelocated_jump_tables(const Elf32Image &elf,
 }
 
 // Switch tables whose base is formed away from the jr (e.g. a shared `lui/addiu` base plus a constant offset,
-// GTA CTW 0x08B4E44C) escape collect_unrelocated_jump_tables. In a stripped EXEC image they still show up as a
+// one title, 0x08B4E44C) escape collect_unrelocated_jump_tables. In a stripped EXEC image they still show up as a
 // run of consecutive words that all point at nearby code; seed runs of at least four such words.
 void collect_unrelocated_code_pointer_runs(const Elf32Image &elf,
                                            const GuestMemory &memory,
