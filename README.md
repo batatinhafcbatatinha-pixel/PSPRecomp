@@ -45,6 +45,7 @@ directory, then run:
 ```bat
 python tools\pspport\pspport.py prepare --port .local\ports\<id>
 python tools\pspport\pspport.py compile --port .local\ports\<id>
+python tools\pspport\settings_check.py --port .local\ports\<id>   # do the PC settings reach the running game?
 ```
 
 See [`profiles/generic/README.md`](profiles/generic/README.md) and

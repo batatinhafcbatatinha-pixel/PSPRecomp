@@ -98,8 +98,13 @@ Only aligned, mapped instruction words are accepted.
 `<=`, `=`, `==` and `!=` are supported; equality is numeric when both sides are numeric and otherwise compares text).
 For patches, the generator
 reads the unique INI in `build/native/bin/` when present, otherwise the profile's unique `config/*Native.ini`. The
-launcher translation step passes this INI and retranslates when the patch list, hook list, or settings content
-changes; settings are resolved at build time rather than branching in generated code.
+launcher translation step passes this INI. Settings are resolved at build time rather than branching in generated
+code. `pspport` keeps the inputs of the last translation in `build/profile_codegen_inputs.json`: the hashes of the
+lists and the addresses of the patches the settings switch on (`enabled_patches()`, the same rule as
+`setting_condition()` in `tools/codegen_main.cpp`), so a change of resolution or volume does not retranslate the game.
+`pspport play` compares them before starting: a list that changed (the launcher's Patches window writes the port's
+`patches.toml`) or a setting that switches a patch on or off translates and compiles the game again first. The new
+translation replaces only the units whose text changed (`replace_keeping_unchanged()`), so ninja recompiles those.
 
 A hook address must be a discovered function entry. The generated unit declares and calls `host_symbol` at that entry,
 then returns without executing the guest body. Implement the replacement in `profiles/<id>/host/` as

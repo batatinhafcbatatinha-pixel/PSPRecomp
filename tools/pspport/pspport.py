@@ -227,9 +227,27 @@ def step_translate(port, args):
     tmp = port.build / 'gen.part'
     shutil.rmtree(tmp, ignore_errors=True)
     run([recomp, port.eboot, '--auto', tmp, LOAD_BASE, UNIT_SPAN, *profile_args])
-    shutil.rmtree(port.gen, ignore_errors=True)
-    tmp.rename(port.gen)
+    replace_keeping_unchanged(tmp, port.gen)
     input_state.write_text(profile_signature, encoding='utf-8')
+
+
+def replace_keeping_unchanged(new, old):
+    """Moves the translation in `new` to `old`. A unit whose text did not change keeps its file and date, so a
+    retranslation after a patch is switched on or off recompiles only the units the patch touches."""
+    if not old.is_dir():
+        new.rename(old)
+        return
+    fresh = {f.relative_to(new) for f in new.rglob('*') if f.is_file()}
+    for f in [f for f in old.rglob('*') if f.is_file()]:
+        if f.relative_to(old) not in fresh:
+            f.unlink()
+    for rel in fresh:
+        src, dst = new / rel, old / rel
+        if dst.is_file() and dst.stat().st_size == src.stat().st_size and dst.read_bytes() == src.read_bytes():
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.replace(dst)
+    shutil.rmtree(new, ignore_errors=True)
 
 
 def profile_codegen_options(port):
@@ -262,9 +280,83 @@ def profile_codegen_options(port):
         options.extend(['--hooks', str(hooks)])
     inputs = {
         (str(path.relative_to(port.dir)) if path.is_relative_to(port.dir) else str(path)): hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in [*lists, *([settings] if settings is not None else [])]
+        for path in lists
     }
+    # The settings only matter through the patches they switch on: a change of resolution or volume must not
+    # retranslate the game. When a condition cannot be read here, the whole settings file counts (as psp_recomp
+    # will report the error itself).
+    if patches.is_file() and settings is not None:
+        try:
+            inputs['enabled_patches'] = enabled_patches(patches, settings)
+        except ValueError:
+            inputs['settings'] = hashlib.sha256(settings.read_bytes()).hexdigest()
     return options, json.dumps(inputs, sort_keys=True, separators=(',', ':'))
+
+
+def read_ini_settings(path):
+    """Section.Key -> value, read as psp_recomp reads the settings (';' and '#' start a comment)."""
+    settings, section = {}, ''
+    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+        line = line.split(';', 1)[0].split('#', 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith('[') and line.endswith(']'):
+            section = line[1:-1].strip()
+        elif '=' in line and section:
+            key, value = line.split('=', 1)
+            settings.setdefault(section + '.' + key.strip(), value.strip())
+    return settings
+
+
+def setting_condition(condition, settings):
+    """Same rule as setting_condition() in tools/codegen_main.cpp; ValueError when it cannot be decided."""
+    if condition == 'always':
+        return True
+    op = next((o for o in ('>=', '<=', '==', '!=', '>', '<') if o in condition), '=' if '=' in condition else '')
+    name = (condition.split(op, 1)[0] if op else condition).strip()
+    if '.' not in name or name not in settings:
+        raise ValueError(condition)
+    actual = settings[name].strip()
+
+    def number(text):
+        try:
+            return float(text)
+        except ValueError:
+            return None
+    if not op:
+        low = actual.lower()
+        if low in ('true', 'yes', 'on', 'enabled'):
+            return True
+        if low in ('false', 'no', 'off', 'disabled'):
+            return False
+        if number(actual) is None:
+            raise ValueError(condition)
+        return number(actual) != 0.0
+    expected = condition.split(op, 1)[1].strip()
+    a, e = number(actual), number(expected)
+    if op in ('=', '=='):
+        return a == e if a is not None and e is not None else actual == expected
+    if op == '!=':
+        return a != e if a is not None and e is not None else actual != expected
+    if a is None or e is None:
+        raise ValueError(condition)
+    return {'>': a > e, '<': a < e, '>=': a >= e, '<=': a <= e}[op]
+
+
+def enabled_patches(patches, settings):
+    """The addresses of the patches.toml entries the settings switch on, in file order."""
+    values = read_ini_settings(settings)
+    on, address = [], None
+    for line in patches.read_text(encoding='utf-8').splitlines():
+        line = line.split('#', 1)[0].strip()
+        if line.startswith('[['):
+            address = None
+        elif line.startswith('address') and '=' in line:
+            address = line.split('=', 1)[1].strip()
+        elif line.startswith('enabled_by') and '=' in line:
+            if setting_condition(line.split('=', 1)[1].strip().strip('"'), values):
+                on.append(address)
+    return on
 
 
 def step_ffmpeg(port, args):
@@ -296,6 +388,15 @@ def step_compile(port, args):
 def step_play(port, args):
     if not port.exe.is_file():
         raise SystemExit('The game is not built yet: install it from the launcher.')
+    # Patches are applied when the game is translated: one switched on or off in the launcher (patches.toml in the
+    # port folder, or a setting a patch depends on, such as the frame rate) is translated and compiled in before
+    # playing. Only the units the patch touches are recompiled.
+    state = port.build / 'profile_codegen_inputs.json'
+    _, signature = profile_codegen_options(port)
+    if (state.read_text(encoding='utf-8') if state.is_file() else '{}') != signature:
+        log('- patches or the settings they depend on changed: translating and compiling them in')
+        step_translate(port, args)
+        step_compile(port, args)
     # Untranslated code runs interpreted; the addresses go to build/learned.txt for the next translation.
     # input.ini in the port folder: this game's controller settings (port_input), over the global ones.
     env = {**os.environ, 'PSPRECOMP_LEARN_FILE': str(port.build / 'learned.txt'), 'PORT_INPUT_GAME_DIR': str(port.dir)}
