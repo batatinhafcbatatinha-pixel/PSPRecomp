@@ -16,6 +16,7 @@
 #include <iostream>
 #include <iomanip>
 #include <map>
+#include <optional>
 #include <regex>
 #include <string_view>
 #include <set>
@@ -961,6 +962,7 @@ struct GeneratedFunctionInput {
     std::uint32_t unit_span_bytes{};
     const std::map<std::uint32_t, std::uint16_t> *direct_entry_ids{};
     const std::set<std::uint32_t> *import_stubs{};
+    const std::map<std::uint32_t, std::string> *native_hooks{};
 };
 
 std::string emit_function_source(const GeneratedFunctionInput &function,
@@ -1059,6 +1061,15 @@ std::string emit_function_source(const GeneratedFunctionInput &function,
 
     for (const auto block_start : function.entry_labels) {
         body << "L_" << psprecomp::hex32(block_start).substr(2) << ":\n";
+        if (function.native_hooks != nullptr) {
+            const auto hook = function.native_hooks->find(block_start);
+            if (hook != function.native_hooks->end()) {
+                body << "    ctx.pc = " << psprecomp::hex32(block_start) << "u;\n"
+                     << "    " << hook->second << "(rt, ctx);\n"
+                     << "    return;\n";
+                continue;
+            }
+        }
         std::uint32_t pc = block_start;
         while (function.instructions.contains(pc)) {
             if (pc != block_start && function.entry_labels.contains(pc)) {
@@ -1283,6 +1294,314 @@ int generate_manual(const std::filesystem::path &elf_path,
     std::cout << "Generated " << functions.size() << " manual functions, " << imports.size()
               << " import wrappers into " << output_path.string() << "\n";
     return 0;
+}
+
+struct ProfilePatch {
+    std::uint32_t address{};
+    std::uint32_t original{};
+    std::uint32_t replacement{};
+    std::string name;
+    std::string enabled_by;
+};
+
+struct NativeHook {
+    std::uint32_t guest_function{};
+    std::string host_symbol;
+};
+
+using TomlRecord = std::map<std::string, std::string>;
+
+std::string trim(std::string text) {
+    const auto first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return {};
+    const auto last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1u);
+}
+
+std::vector<TomlRecord> load_toml_records(const std::filesystem::path &path,
+                                          const std::string &table_name) {
+    std::ifstream in(path);
+    if (!in) throw psprecomp::Error("Cannot open profile list: " + path.string());
+
+    std::vector<TomlRecord> records;
+    TomlRecord *current = nullptr;
+    std::string line;
+    std::size_t line_number = 0u;
+    while (std::getline(in, line)) {
+        ++line_number;
+        bool quoted = false;
+        bool escaped = false;
+        for (std::size_t i = 0u; i < line.size(); ++i) {
+            if (escaped) { escaped = false; continue; }
+            if (line[i] == '\\' && quoted) { escaped = true; continue; }
+            if (line[i] == '"') quoted = !quoted;
+            else if (line[i] == '#' && !quoted) { line.resize(i); break; }
+        }
+        line = trim(std::move(line));
+        if (line.empty()) continue;
+        if (line.starts_with("[[") && line.ends_with("]]")) {
+            const auto found_name = trim(line.substr(2u, line.size() - 4u));
+            if (found_name != table_name) {
+                throw psprecomp::Error("Unexpected table in " + path.string() + ":" +
+                                       std::to_string(line_number));
+            }
+            records.emplace_back();
+            current = &records.back();
+            continue;
+        }
+        if (current == nullptr) {
+            throw psprecomp::Error("Expected [[" + table_name + "]] in " + path.string() +
+                                   ":" + std::to_string(line_number));
+        }
+        const auto equals = line.find('=');
+        if (equals == std::string::npos) {
+            throw psprecomp::Error("Invalid profile list field in " + path.string() + ":" +
+                                   std::to_string(line_number));
+        }
+        const auto key = trim(line.substr(0u, equals));
+        const auto value = trim(line.substr(equals + 1u));
+        if (key.empty() || value.empty() || !current->emplace(key, value).second) {
+            throw psprecomp::Error("Invalid or duplicate profile list field in " + path.string() +
+                                   ":" + std::to_string(line_number));
+        }
+    }
+    return records;
+}
+
+std::uint32_t parse_u32_value(const std::string &text, const std::string &field) {
+    std::string value;
+    for (const char c : text) if (c != '_') value += c;
+    int base = 10;
+    std::size_t offset = 0u;
+    if (value.starts_with("0x") || value.starts_with("0X")) {
+        base = 16;
+        offset = 2u;
+    }
+    std::uint32_t parsed{};
+    const auto result = std::from_chars(value.data() + offset, value.data() + value.size(), parsed, base);
+    if (result.ec != std::errc{} || result.ptr != value.data() + value.size()) {
+        throw psprecomp::Error("Invalid " + field + " value: " + text);
+    }
+    return parsed;
+}
+
+std::string parse_toml_string(const std::string &text, const std::string &field) {
+    if (text.size() < 2u || text.front() != '"' || text.back() != '"') {
+        throw psprecomp::Error(field + " must be a quoted string");
+    }
+    std::string value;
+    for (std::size_t i = 1u; i + 1u < text.size(); ++i) {
+        if (text[i] == '\\') {
+            if (i + 2u >= text.size() || (text[i + 1u] != '\\' && text[i + 1u] != '"')) {
+                throw psprecomp::Error("Invalid escape in " + field);
+            }
+            ++i;
+        }
+        value += text[i];
+    }
+    return value;
+}
+
+void require_fields(const TomlRecord &record, const std::set<std::string> &required,
+                    const std::filesystem::path &path) {
+    for (const auto &[key, value] : record) {
+        (void)value;
+        if (!required.contains(key)) {
+            throw psprecomp::Error("Unknown field '" + key + "' in " + path.string());
+        }
+    }
+    for (const auto &key : required) {
+        if (!record.contains(key)) {
+            throw psprecomp::Error("Missing field '" + key + "' in " + path.string());
+        }
+    }
+}
+
+std::vector<ProfilePatch> load_profile_patches(const std::filesystem::path &path) {
+    std::vector<ProfilePatch> patches;
+    std::set<std::uint32_t> addresses;
+    for (const auto &record : load_toml_records(path, "patches")) {
+        require_fields(record, {"address", "original", "replace", "name", "enabled_by"}, path);
+        ProfilePatch patch{
+            parse_u32_value(record.at("address"), "address"),
+            parse_u32_value(record.at("original"), "original"),
+            parse_u32_value(record.at("replace"), "replace"),
+            parse_toml_string(record.at("name"), "name"),
+            parse_toml_string(record.at("enabled_by"), "enabled_by"),
+        };
+        if ((patch.address & 3u) != 0u || patch.name.empty() || patch.enabled_by.empty()) {
+            throw psprecomp::Error("Patch address must be aligned and patch name/condition must be non-empty");
+        }
+        if (!addresses.insert(patch.address).second) {
+            throw psprecomp::Error("Duplicate patch address " + psprecomp::hex32(patch.address));
+        }
+        patches.push_back(std::move(patch));
+    }
+    return patches;
+}
+
+std::vector<NativeHook> load_native_hooks(const std::filesystem::path &path) {
+    std::vector<NativeHook> hooks;
+    std::set<std::uint32_t> addresses;
+    static const std::regex symbol_pattern("[A-Za-z_][A-Za-z_0-9]*");
+    for (const auto &record : load_toml_records(path, "hooks")) {
+        require_fields(record, {"guest_function", "host_symbol"}, path);
+        NativeHook hook{
+            parse_u32_value(record.at("guest_function"), "guest_function"),
+            parse_toml_string(record.at("host_symbol"), "host_symbol"),
+        };
+        if ((hook.guest_function & 3u) != 0u ||
+            !std::regex_match(hook.host_symbol, symbol_pattern)) {
+            throw psprecomp::Error("Native hook requires an aligned guest address and a C++ identifier");
+        }
+        if (!addresses.insert(hook.guest_function).second) {
+            throw psprecomp::Error("Duplicate native hook address " +
+                                   psprecomp::hex32(hook.guest_function));
+        }
+        hooks.push_back(std::move(hook));
+    }
+    return hooks;
+}
+
+std::map<std::string, std::string> load_ini_settings(const std::filesystem::path &path) {
+    std::ifstream in(path);
+    if (!in) throw psprecomp::Error("Cannot open profile settings: " + path.string());
+    std::map<std::string, std::string> settings;
+    std::string section;
+    std::string line;
+    std::size_t line_number = 0u;
+    while (std::getline(in, line)) {
+        ++line_number;
+        const auto comment = line.find_first_of(";#");
+        if (comment != std::string::npos) line.resize(comment);
+        line = trim(std::move(line));
+        if (line.empty()) continue;
+        if (line.front() == '[' && line.back() == ']') {
+            section = trim(line.substr(1u, line.size() - 2u));
+            if (section.empty()) {
+                throw psprecomp::Error("Empty settings section in " + path.string() + ":" +
+                                       std::to_string(line_number));
+            }
+            continue;
+        }
+        const auto equals = line.find('=');
+        if (equals == std::string::npos || section.empty()) {
+            throw psprecomp::Error("Invalid setting in " + path.string() + ":" +
+                                   std::to_string(line_number));
+        }
+        const auto key = trim(line.substr(0u, equals));
+        const auto value = trim(line.substr(equals + 1u));
+        if (key.empty() || !settings.emplace(section + "." + key, value).second) {
+            throw psprecomp::Error("Empty or duplicate setting in " + path.string() + ":" +
+                                   std::to_string(line_number));
+        }
+    }
+    return settings;
+}
+
+std::string lowercase(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return text;
+}
+
+bool setting_condition(const std::string &condition,
+                       const std::map<std::string, std::string> &settings) {
+    if (condition == "always") return true;
+    static const std::array<std::string, 6u> operators{">=", "<=", "==", "!=", ">", "<"};
+    std::size_t position = std::string::npos;
+    std::string operation;
+    for (const auto &candidate : operators) {
+        position = condition.find(candidate);
+        if (position != std::string::npos) {
+            operation = candidate;
+            break;
+        }
+    }
+    if (position == std::string::npos) {
+        position = condition.find('=');
+        if (position != std::string::npos) operation = "=";
+    }
+    const auto setting_name = trim(condition.substr(0u, position));
+    if (setting_name.find('.') == std::string::npos) {
+        throw psprecomp::Error("Setting condition must use Section.Key: " + condition);
+    }
+    const auto found = settings.find(setting_name);
+    if (found == settings.end()) {
+        throw psprecomp::Error("Setting required by profile patch is missing: " + setting_name);
+    }
+    auto number = [](const std::string &value) -> std::optional<double> {
+        double parsed{};
+        const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
+        if (result.ec == std::errc{} && result.ptr == value.data() + value.size()) return parsed;
+        return std::nullopt;
+    };
+    const auto actual_number = number(trim(found->second));
+    if (operation.empty()) {
+        const auto value = lowercase(trim(found->second));
+        if (value == "true" || value == "yes" || value == "on" || value == "enabled") return true;
+        if (value == "false" || value == "no" || value == "off" || value == "disabled") return false;
+        if (actual_number) return *actual_number != 0.0;
+        throw psprecomp::Error("Setting is not a truthy value: " + setting_name);
+    }
+    const auto expected = trim(condition.substr(position + operation.size()));
+    if (expected.empty()) throw psprecomp::Error("Missing setting condition value: " + condition);
+    const auto expected_number = number(expected);
+    if (operation == "=" || operation == "==") {
+        return actual_number && expected_number
+            ? *actual_number == *expected_number
+            : trim(found->second) == expected;
+    }
+    if (operation == "!=") {
+        return actual_number && expected_number
+            ? *actual_number != *expected_number
+            : trim(found->second) != expected;
+    }
+    if (!actual_number || !expected_number) {
+        throw psprecomp::Error("Numeric setting comparison required: " + condition);
+    }
+    if (operation == ">") return *actual_number > *expected_number;
+    if (operation == "<") return *actual_number < *expected_number;
+    if (operation == ">=") return *actual_number >= *expected_number;
+    if (operation == "<=") return *actual_number <= *expected_number;
+    throw psprecomp::Error("Unsupported setting condition: " + condition);
+}
+
+std::map<std::uint32_t, std::string> apply_profile_options(
+    psprecomp::GuestMemory &memory,
+    const psprecomp::Elf32Image &elf,
+    std::uint32_t load_base,
+    const std::optional<std::filesystem::path> &patches_path,
+    const std::optional<std::filesystem::path> &hooks_path,
+    const std::optional<std::filesystem::path> &settings_path) {
+    const auto patches = patches_path ? load_profile_patches(*patches_path) : std::vector<ProfilePatch>{};
+    const auto hooks = hooks_path ? load_native_hooks(*hooks_path) : std::vector<NativeHook>{};
+    const auto settings = settings_path ? load_ini_settings(*settings_path)
+                                        : std::map<std::string, std::string>{};
+    for (const auto &patch : patches) {
+        if (!setting_condition(patch.enabled_by, settings)) continue;
+        if (!memory.contains(patch.address, 4u)) {
+            throw psprecomp::Error("Patch address is not mapped: " + psprecomp::hex32(patch.address));
+        }
+        const auto file_address = elf.is_psp_prx()
+            ? (patch.address >= load_base
+                ? patch.address - load_base
+                : throw psprecomp::Error("PRX patch address is below the configured load base"))
+            : patch.address;
+        const auto actual = elf.read_word_at_vaddr(file_address);
+        if (actual != patch.original) {
+            throw psprecomp::Error("Patch '" + patch.name + "' expected " +
+                psprecomp::hex32(patch.original) + " at " + psprecomp::hex32(patch.address) +
+                " but found " + psprecomp::hex32(actual));
+        }
+        memory.store32(patch.address, patch.replacement);
+        std::cout << "Applied profile patch '" << patch.name << "' at "
+                  << psprecomp::hex32(patch.address) << "\n";
+    }
+    std::map<std::uint32_t, std::string> native_hooks;
+    for (const auto &hook : hooks) native_hooks.emplace(hook.guest_function, hook.host_symbol);
+    return native_hooks;
 }
 
 
@@ -1529,10 +1848,15 @@ bool write_text_if_changed(const std::filesystem::path &path, const std::string 
 int generate_auto(const std::filesystem::path &elf_path,
                   const std::filesystem::path &output_dir,
                   std::uint32_t load_base,
-                  std::uint32_t unit_span_bytes) {
+                  std::uint32_t unit_span_bytes,
+                  const std::optional<std::filesystem::path> &patches_path,
+                  const std::optional<std::filesystem::path> &hooks_path,
+                  const std::optional<std::filesystem::path> &settings_path) {
     const auto elf = psprecomp::Elf32Image::from_file(elf_path);
     psprecomp::GuestMemory memory;
     (void)elf.load_and_relocate(memory, load_base);
+    const auto native_hooks = apply_profile_options(memory, elf, load_base,
+                                                    patches_path, hooks_path, settings_path);
     std::vector<psprecomp::PspImport> imports;
     if (const auto module = elf.find_module_info(memory, load_base)) imports = elf.scan_imports(memory, *module);
     std::set<std::uint32_t> import_stubs;
@@ -1553,6 +1877,14 @@ int generate_auto(const std::filesystem::path &elf_path,
     for (const auto pc : program.covered_labels) {
         const std::uint32_t bucket_start = executable_base + ((pc - executable_base) / unit_span_bytes) * unit_span_bytes;
         if (pc == bucket_start || !program.covered_labels.contains(pc - 4u)) global_entries.insert(pc);
+    }
+    for (const auto &[address, symbol] : native_hooks) {
+        (void)symbol;
+        if (!program.seeds.contains(address) || !global_entries.contains(address) ||
+            !program.covered_labels.contains(address)) {
+            throw psprecomp::Error("Native hook address is not a translated function entry: " +
+                                   psprecomp::hex32(address));
+        }
     }
 
     struct Unit {
@@ -1623,10 +1955,16 @@ int generate_auto(const std::filesystem::path &elf_path,
             unit_span_bytes,
             &direct_entry_ids,
             &import_stubs,
+            &native_hooks,
         };
 
         std::ostringstream out;
         out << "#include \"psprecomp/runtime.hpp\"\n#include \"generated_units.hpp\"\n#include <bit>\n#include <cmath>\n#include <cstdint>\n#include <limits>\n\nnamespace psprecomp {\n";
+        for (const auto &[address, symbol] : native_hooks) {
+            if (unit.entries.contains(address)) {
+                out << "extern void " << symbol << "(Runtime &, AllegrexContext &);\n";
+            }
+        }
         // The register-cache lowering passes (per-basic-block GPR/FPR caches and
         // the cross-unit hot-register cache) are deliberately absent.  They kept
         // large numbers of guest registers live in C++ locals and in a second
@@ -1760,23 +2098,36 @@ int main(int argc, char **argv) {
             return generate_overlay(argv[1], argv[3], argv[4]);
         }
         if (argc >= 4 && std::string_view(argv[2]) == "--auto") {
-            if (argc > 6) {
-                std::cerr << "Usage: psp_recomp <ELF> --auto <generated_dir> [load_base_hex] [unit_span_bytes]\n";
-                return 2;
+            std::uint32_t load_base = psprecomp::kDefaultPspUserLoadBase;
+            std::uint32_t unit_span = 0x20000u;
+            int argument = 4;
+            if (argument < argc && !std::string_view(argv[argument]).starts_with("--")) {
+                load_base = static_cast<std::uint32_t>(std::stoul(argv[argument++], nullptr, 0));
             }
-            const std::uint32_t load_base = argc >= 5
-                ? static_cast<std::uint32_t>(std::stoul(argv[4], nullptr, 0))
-                : psprecomp::kDefaultPspUserLoadBase;
-            const std::uint32_t unit_span = argc >= 6
-                ? static_cast<std::uint32_t>(std::stoul(argv[5], nullptr, 0))
-                : 0x20000u;
+            if (argument < argc && !std::string_view(argv[argument]).starts_with("--")) {
+                unit_span = static_cast<std::uint32_t>(std::stoul(argv[argument++], nullptr, 0));
+            }
+            std::optional<std::filesystem::path> patches_path;
+            std::optional<std::filesystem::path> hooks_path;
+            std::optional<std::filesystem::path> settings_path;
+            while (argument < argc) {
+                const std::string_view option(argv[argument++]);
+                if (argument >= argc) throw psprecomp::Error("Missing path after " + std::string(option));
+                const std::filesystem::path path(argv[argument++]);
+                if (option == "--patches") patches_path = path;
+                else if (option == "--hooks") hooks_path = path;
+                else if (option == "--settings") settings_path = path;
+                else throw psprecomp::Error("Unknown automatic codegen option: " + std::string(option));
+            }
             if (unit_span == 0u || (unit_span & 3u) != 0u) throw psprecomp::Error("unit_span_bytes must be non-zero and 4-byte aligned");
-            return generate_auto(argv[1], argv[3], load_base, unit_span);
+            return generate_auto(argv[1], argv[3], load_base, unit_span,
+                                 patches_path, hooks_path, settings_path);
         }
         if (argc == 4) return generate_manual(argv[1], argv[2], argv[3]);
         std::cerr << "Usage:\n"
                   << "  psp_recomp <ELF> <functions.csv> <generated_manifest.cpp>\n"
-                  << "  psp_recomp <ELF> --auto <generated_dir> [load_base_hex] [unit_span_bytes]\n";
+                  << "  psp_recomp <ELF> --auto <generated_dir> [load_base_hex] [unit_span_bytes]\n"
+                  << "      [--patches patches.toml] [--hooks hooks.toml] [--settings profile.ini]\n";
         return 2;
     } catch (const std::exception &e) {
         std::cerr << "psp_recomp error: " << e.what() << "\n";

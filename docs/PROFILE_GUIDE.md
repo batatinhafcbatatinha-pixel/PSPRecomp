@@ -67,6 +67,43 @@ Generated C++ may contain game addresses because it belongs to the profile. Reus
 
 Use `profiles/<id>/progress` for handoffs, one-off benchmark notes and old stage reports. The root `.gitignore` excludes every profile's `progress` directory. Current build/run scripts should have stable names instead of accumulating stage-numbered copies.
 
-## 8. License boundaries
+## 8. Translation-time patches and native entry hooks
+
+Optional profile lists are read by `psp_recomp --auto` before control-flow analysis:
+
+```toml
+[[patches]]
+address = 0x08804000
+original = 0x24080000
+replace = 0x2408002A
+name = "example instruction change"
+enabled_by = "Timing.FrameRate>30"
+
+[[hooks]]
+guest_function = 0x08804100
+host_symbol = "host_replacement"
+```
+
+Keep the patch and hook arrays in separate `profiles/<id>/patches.toml` and
+`profiles/<id>/hooks.toml` files. Addresses are runtime guest addresses. The patch applier checks each enabled
+entry's `original` word against the decrypted executable and stops translation on a mismatch. Successful replacements
+are applied to the loaded analysis memory before translation, so the generated code decodes the replacement.
+Only aligned, mapped instruction words are accepted.
+
+`enabled_by` can be `always`, a truthy `Section.Key`, or a comparison such as `Timing.FrameRate>30` (`>`, `>=`, `<`,
+`<=`, `=`, `==` and `!=` are supported; equality is numeric when both sides are numeric and otherwise compares text).
+For patches, the generator
+reads the unique INI in `build/native/bin/` when present, otherwise the profile's unique `config/*Native.ini`. The
+launcher translation step passes this INI and retranslates when the patch list, hook list, or settings content
+changes; settings are resolved at build time rather than branching in generated code.
+
+A hook address must be a discovered function entry. The generated unit declares and calls `host_symbol` at that entry,
+then returns without executing the guest body. Implement the replacement in `profiles/<id>/host/` as
+`void host_replacement(psprecomp::Runtime &, psprecomp::AllegrexContext &)`, in namespace `psprecomp`, and include
+its source in the profile executable. The replacement owns guest return behavior and must update the context
+accordingly. No list is required for profiles that use neither feature; an absent or empty list leaves generated
+source unchanged.
+
+## 9. License boundaries
 
 Keep third-party notices with the profile component that needs them. Do not copy source from a project whose license is incompatible with the intended distribution model. Behavioral observations, hardware specifications and independently written implementations should be documented separately from copied third-party source.

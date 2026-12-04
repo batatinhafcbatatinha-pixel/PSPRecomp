@@ -211,7 +211,11 @@ def step_translate(port, args):
     # too, as extra seeds: a translation older than that list is done again.
     learned = port.build / 'learned.txt'
     relearn = learned.is_file() and done.is_file() and learned.stat().st_mtime > done.stat().st_mtime
-    if done.is_file() and not args.force and not relearn:
+    profile_args, profile_signature = profile_codegen_options(port)
+    input_state = port.build / 'profile_codegen_inputs.json'
+    previous_signature = input_state.read_text(encoding='utf-8') if input_state.is_file() else ''
+    profile_inputs_changed = previous_signature != profile_signature
+    if done.is_file() and not args.force and not relearn and not profile_inputs_changed:
         log('- translated code: already done')
         return
     if learned.is_file():
@@ -222,9 +226,41 @@ def step_translate(port, args):
     # instead of leaving half the units behind.
     tmp = port.build / 'gen.part'
     shutil.rmtree(tmp, ignore_errors=True)
-    run([recomp, port.eboot, '--auto', tmp, LOAD_BASE, UNIT_SPAN])
+    run([recomp, port.eboot, '--auto', tmp, LOAD_BASE, UNIT_SPAN, *profile_args])
     shutil.rmtree(port.gen, ignore_errors=True)
     tmp.rename(port.gen)
+    input_state.write_text(profile_signature, encoding='utf-8')
+
+
+def profile_codegen_options(port):
+    """Return optional profile lists and a content signature used to invalidate translation."""
+    patches = port.dir / 'patches.toml'
+    hooks = port.dir / 'hooks.toml'
+    lists = [path for path in (patches, hooks) if path.is_file()]
+    if not lists:
+        return [], '{}'
+
+    settings = None
+    settings_candidates = sorted((port.native / 'bin').glob('*.ini'))
+    if not settings_candidates:
+        settings_candidates = sorted((port.dir / 'config').glob('*Native.ini'))
+    if len(settings_candidates) > 1:
+        raise SystemExit(f'Choose one profile settings file for codegen under {settings_candidates[0].parent}')
+    if settings_candidates:
+        settings = settings_candidates[0]
+
+    options = []
+    if patches.is_file():
+        options.extend(['--patches', str(patches)])
+        if settings is not None:
+            options.extend(['--settings', str(settings)])
+    if hooks.is_file():
+        options.extend(['--hooks', str(hooks)])
+    inputs = {
+        str(path.relative_to(port.dir)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in [*lists, *([settings] if settings is not None else [])]
+    }
+    return options, json.dumps(inputs, sort_keys=True, separators=(',', ':'))
 
 
 def step_ffmpeg(port, args):
