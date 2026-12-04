@@ -1340,6 +1340,8 @@ struct ControllerState {
 };
 ControllerState controller_state{};
 std::uint64_t display_vblank_index{};
+// Times the displayed framebuffer address changed (sceDisplaySetFrameBuf): the pictures the game showed.
+std::uint32_t display_flips = 0u;
 
 // Stage 9 diagnostic guard.  Setting PSPRECOMP_TIME_TICK_DISPATCHES=0 is useful
 // for isolated scheduler/I/O ordering tests, but it deliberately disables the
@@ -7912,6 +7914,7 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
                 ctx.set_gpr(2, 0x80000107u);
                 return;
             }
+            display_flips += address != display_state.frame_buffer ? 1u : 0u;
             display_state.frame_buffer = address;
             display_state.buffer_width = stride;
             display_state.pixel_format = format;
@@ -7962,12 +7965,13 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
     auto wait_vblank = [](psprecomp::Runtime &rt, psprecomp::AllegrexContext &ctx) {
         const HostSlowSection slow_whole("wait_vblank");
         // PSPRECOMP_FRAME_SUMMARY=1: one line a minute (3600 vblank waits) with the worst gaps between
-        // vblank waits and how many waits a second the game made (its frame rate when it waits once a frame),
-        // so stalls can be measured without per-frame logging disturbing them.
+        // vblank waits, how many waits a second the game made, and how many new pictures a second it showed
+        // (flips: the displayed framebuffer address changed), so stalls and the real frame rate can be
+        // measured without per-frame logging disturbing them.
         if (static const bool summary = std::getenv("PSPRECOMP_FRAME_SUMMARY") != nullptr; summary) {
             static auto last = std::chrono::steady_clock::now();
             static auto window = last;
-            static std::uint32_t count = 0u, over100 = 0u, over50 = 0u;
+            static std::uint32_t count = 0u, over100 = 0u, over50 = 0u, flips_at_window = 0u;
             static long long worst = 0;
             const auto now = std::chrono::steady_clock::now();
             const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count();
@@ -7977,9 +7981,12 @@ void install_profile(psprecomp::Runtime &runtime, std::uint32_t user_arena_start
             over50 += ms > 50 ? 1u : 0u;
             if (++count >= 3600u) {
                 const double seconds = std::chrono::duration<double>(now - window).count();
-                std::fprintf(stderr, "[frame-summary] vblank=%llu waits_per_s=%.1f worst_ms=%lld over100=%u over50=%u%c",
+                const std::uint32_t flips = display_flips - flips_at_window;
+                flips_at_window = display_flips;
+                std::fprintf(stderr, "[frame-summary] vblank=%llu waits_per_s=%.1f flips_per_s=%.1f worst_ms=%lld over100=%u over50=%u%c",
                              static_cast<unsigned long long>(display_vblank_index),
-                             seconds > 0.0 ? count / seconds : 0.0, worst, over100, over50, 10);
+                             seconds > 0.0 ? count / seconds : 0.0, seconds > 0.0 ? flips / seconds : 0.0,
+                             worst, over100, over50, 10);
                 window = now;
                 count = over100 = over50 = 0u;
                 worst = 0;
