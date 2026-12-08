@@ -4,6 +4,7 @@
 #include "psprecomp/elf32.hpp"
 #include "psprecomp/program_analysis.hpp"
 
+#include <locale>
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -1532,9 +1533,14 @@ bool setting_condition(const std::string &condition,
         throw psprecomp::Error("Setting required by profile patch is missing: " + setting_name);
     }
     auto number = [](const std::string &value) -> std::optional<double> {
+        // Not std::from_chars: Apple's libc++ has it only for integers.
+        // The classic locale keeps the decimal point a point everywhere.
+        if (value.empty()) return std::nullopt;
+        std::istringstream stream(value);
+        stream.imbue(std::locale::classic());
         double parsed{};
-        const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
-        if (result.ec == std::errc{} && result.ptr == value.data() + value.size()) return parsed;
+        stream >> parsed;
+        if (!stream.fail() && stream.peek() == std::char_traits<char>::eof()) return parsed;
         return std::nullopt;
     };
     const auto actual_number = number(trim(found->second));
